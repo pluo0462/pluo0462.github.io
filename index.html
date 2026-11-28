@@ -9,6 +9,10 @@
   <body>
     <header>
       <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
+      <nav class="view-tabs" aria-label="视图切换">
+        <span aria-current="page">星域</span>
+        <a id="systemLink" href="system.html">恒星系</a>
+      </nav>
     </header>
     <main>
       <div class="heading">
@@ -22,7 +26,12 @@
         <section class="chart">
           <div class="bar"><b>星域视图</b><code id="count"></code></div>
           <div class="star-search" role="search">
-            <input id="starSearch" type="search" aria-label="按名称搜索星系" placeholder="搜索星系名称" />
+            <input
+              id="starSearch"
+              type="search"
+              aria-label="按名称搜索星系"
+              placeholder="搜索星系名称"
+            />
             <span id="searchStatus" role="status"></span>
           </div>
           <div class="sky">
@@ -78,7 +87,15 @@
               <label for="seed">星域种子</label>
               <input id="seed" required />
               <label for="starCount">星系数量（1–1000）</label>
-              <input id="starCount" type="number" min="1" max="1000" step="1" value="80" required />
+              <input
+                id="starCount"
+                type="number"
+                min="1"
+                max="1000"
+                step="1"
+                value="80"
+                required
+              />
               <button type="submit">载入星域</button>
             </form>
           </section>
@@ -88,6 +105,7 @@
     <!-- 使用经典脚本以支持直接打开本地文件；交互脚本最后加载。 -->
     <script src="galaxy-generator.js"></script>
     <script src="galaxy.js"></script>
+    <script src="label-layout.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

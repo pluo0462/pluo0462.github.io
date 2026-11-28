@@ -14,6 +14,50 @@
 body {
   margin: 0;
 }
+#systemSelect {
+  border: 1px solid #40635a;
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: #192c28;
+  color: var(--mint);
+  font: inherit;
+}
+.view-tabs {
+  display: flex;
+  align-self: stretch;
+  margin-left: auto;
+}
+.view-tabs > * {
+  display: grid;
+  place-items: center;
+  min-width: 4.4em;
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  color: #a1b3b2;
+  font-size: 15px;
+  text-decoration: none;
+}
+.view-tabs [aria-current="page"] {
+  color: var(--mint);
+  border-bottom-color: currentColor;
+  background: linear-gradient(transparent 45%, #99efd412);
+  font-weight: 700;
+}
+.view-tabs a:hover,
+.view-tabs a:focus-visible {
+  color: var(--ink);
+  background: #192326;
+}
+#orbits {
+  display: block;
+  width: 100%;
+  height: clamp(300px, 58vh, 660px);
+}
+@media (max-width: 540px) {
+  header > span {
+    display: none;
+  }
+}
 header {
   height: 68px;
   border-bottom: 1px solid var(--line);
@@ -31,7 +75,7 @@ header i {
   color: var(--mint);
   vertical-align: middle;
 }
-header span,
+header > span,
 small,
 code {
   font:
@@ -40,7 +84,7 @@ code {
   letter-spacing: 1.8px;
   color: #9ab4ae;
 }
-header span {
+header > span {
   border-left: 1px solid var(--line);
   padding-left: 18px;
 }
@@ -93,7 +137,9 @@ button:disabled {
   color: #12382c;
   font-weight: 700;
   padding: 11px 17px;
-} /* 星图与规划面板 */
+}
+
+/* 星图与规划面板 */
 .dashboard {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 290px;
@@ -223,7 +269,9 @@ form input {
   color: #bccac7;
   line-height: 1.8;
   margin-bottom: 0;
-} /* 窄屏将控制面板移到星图下方。 */
+}
+
+/* 窄屏将控制面板移到星图下方。 */
 @media (max-width: 780px) {
   .dashboard {
     grid-template-columns: 1fr;
@@ -285,7 +333,20 @@ form input {
   padding: 0 16px 12px;
   font-size: 13px;
 }
-.star-search input { min-width: 0; width: min(60%, 18rem); }
-.search-ring { display: none; }
-.search-match > .search-ring { display: inline; stroke: #ffafed; stroke-width: 2; }
-#world text.search-match { display: inline !important; fill: #ffcbf3; font-weight: bold; }
+.star-search input {
+  min-width: 0;
+  width: min(60%, 18rem);
+}
+.search-ring {
+  display: none;
+}
+.search-match > .search-ring {
+  display: inline;
+  stroke: #ffafed;
+  stroke-width: 2;
+}
+#world text.search-match {
+  display: inline !important;
+  fill: #ffcbf3;
+  font-weight: bold;
+}

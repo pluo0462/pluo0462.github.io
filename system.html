@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>恒星系视图 · Astral Atlas</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
+      <nav class="view-tabs" aria-label="视图切换">
+        <a id="sectorLink" href="index.html">星域</a>
+        <span aria-current="page">恒星系</span>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>STELLAR SYSTEM</small>
+          <h1 id="systemName">恒星系视图</h1>
+        </div>
+      </div>
+      <section>
+        <div class="bar">
+          <label for="systemSelect">恒星系</label
+          ><select id="systemSelect"></select>
+        </div>
+        <div class="sky">
+          <svg
+            id="orbits"
+            viewBox="-340 -225 680 450"
+            role="img"
+            aria-label="恒星与行星轨道示意图"
+          ></svg>
+        </div>
+        <div class="legend">
+          <span>中心恒星</span><span id="planetCount"></span>
+        </div>
+      </section>
+    </main>
+    <script src="galaxy-generator.js"></script>
+    <script src="system.js"></script>
+  </body>
+</html>

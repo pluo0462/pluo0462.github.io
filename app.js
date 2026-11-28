@@ -2,8 +2,12 @@ const el = (id) => document.getElementById(id);
 const map = el("map"),
   world = el("world");
 let galaxy, start, end, scale, cx, cy, gesture;
+let sectorSeed;
 let rangeMode = false,
   origin = null;
+let coreIndex, labelLayer, labelState, showMinorLabels;
+const labelMetrics = new Map();
+
 function svg(tag, attrs, parent = world) {
   const item = document.createElementNS(map.namespaceURI, tag);
   for (const [key, value] of Object.entries(attrs))
@@ -15,9 +19,9 @@ function view() {
   const w = 960 / scale,
     h = 610 / scale;
   map.setAttribute("viewBox", [cx - w / 2, cy - h / 2, w, h].join(" "));
-  world
-    .querySelectorAll(".minor")
-    .forEach((label) => (label.style.display = scale >= 1.7 ? "" : "none"));
+  if (labelLayer?.isConnected && showMinorLabels !== scale >= 1.7) {
+    layoutLabels();
+  }
 }
 function resetView() {
   scale = 1;
@@ -29,16 +33,18 @@ function updateSearch() {
   const query = el("starSearch").value.trim().toLowerCase();
   let count = 0;
   for (const node of world.querySelectorAll(".node")) {
-    const matched = Boolean(query && galaxy.stars[node.dataset.id].name.toLowerCase().includes(query));
+    const matched = Boolean(
+      query && galaxy.stars[node.dataset.id].name.toLowerCase().includes(query),
+    );
     node.classList.toggle("search-match", matched);
     if (matched) count++;
   }
-  for (const label of world.querySelectorAll("[data-label-id]")) {
-    const matched = Boolean(query && galaxy.stars[label.dataset.labelId].name.toLowerCase().includes(query));
-    label.classList.toggle("search-match", matched);
-    if (matched) world.append(label);
-  }
-  el("searchStatus").textContent = query ? (count ? count + " 个匹配" : "未找到星系") : "";
+  layoutLabels();
+  el("searchStatus").textContent = query
+    ? count
+      ? count + " 个匹配"
+      : "未找到星系"
+    : "";
 }
 // 以鼠标所在的地图坐标为缩放中心；按钮缩放默认使用视图中心。
 function zoom(factor, anchor = { x: cx, y: cy }) {
@@ -95,6 +101,72 @@ function drawStarMarker(star, chosen, isOrigin) {
     );
 }
 
+function layoutLabels() {
+  const { active, distances } = labelState;
+  const query = el("starSearch").value.trim().toLowerCase();
+  const occupied = new UniformGrid();
+  const entries = [];
+  showMinorLabels = scale >= 1.7;
+  labelLayer.replaceChildren();
+
+  for (const star of galaxy.stars) {
+    const chosen = active.has(star.id);
+    const match = Boolean(query && star.name.toLowerCase().includes(query));
+    const endpoint = rangeMode
+      ? star.id === origin
+      : star.id === start || star.id === end;
+    if (!showMinorLabels && !endpoint && !match && !chosen && star.id % 6 !== 0)
+      continue;
+    const size = chosen ? 15 : 12;
+    const label = svg(
+      "text",
+      {
+        "data-label-id": star.id,
+        class: match ? "search-match" : "",
+        fill: chosen ? "#b1ffe6" : "#adc1cb",
+        "font-size": size,
+        "paint-order": "stroke",
+        stroke: "#0e191e",
+        "stroke-width": 3,
+        "pointer-events": "none",
+      },
+      labelLayer,
+    );
+    label.textContent =
+      rangeMode && chosen
+        ? star.name + "·" + distances.get(star.id)
+        : star.name;
+    entries.push({
+      star,
+      label,
+      key: [size, match, label.textContent].join("|"),
+      priority: endpoint ? 0 : match ? 1 : chosen ? 2 : 3,
+    });
+  }
+
+  // 集中测量新文本，再统一写入位置，避免逐个标签交替读写布局。
+  for (const { key, label } of entries) {
+    if (!labelMetrics.has(key)) labelMetrics.set(key, label.getBBox());
+  }
+  // 先为端点和搜索结果占位，避免普通标签挤掉用户正在查找的星系。
+  entries.sort((a, b) => a.priority - b.priority);
+  for (const { star, label, key } of entries) {
+    const position = placeLabel(
+      star,
+      labelMetrics.get(key),
+      coreIndex,
+      occupied,
+      active,
+    );
+    if (position) {
+      label.setAttribute("x", position.x);
+      label.setAttribute("y", position.y);
+    } else {
+      label.remove();
+    }
+  }
+}
+
 function draw() {
   world.replaceChildren();
   const path =
@@ -109,6 +181,18 @@ function draw() {
     ? new Set(distances.keys())
     : new Set(start === null ? [] : [start, ...path]);
   const { stars, edges } = galaxy;
+  // 链接同时携带要查看的星系和规划器的选择，供两个页面分别读取。
+  const params = new URLSearchParams({
+    seed: sectorSeed,
+    count: stars.length,
+    star: (rangeMode ? origin : (end ?? start)) ?? 0,
+  });
+  for (const [key, value] of Object.entries({ start, end, origin })) {
+    if (value !== null) params.set(key, value);
+  }
+  if (rangeMode) params.set("mode", "range");
+  params.set("hops", el("hops").value);
+  el("systemLink").href = "system.html?" + params;
   drawStarBackground();
   function line(a, b, color, width) {
     svg("line", {
@@ -125,26 +209,9 @@ function draw() {
   for (const star of stars) {
     drawStarMarker(star, active.has(star.id), rangeMode && star.id === origin);
   }
-  // SVG 按绘制顺序叠放，将高亮星系的标签放在最上层。
-  for (const s of [...stars].sort(
-    (a, b) => Number(active.has(a.id)) - Number(active.has(b.id)),
-  )) {
-    const chosen = active.has(s.id);
-    const label = svg("text", {
-      "data-label-id": s.id,
-      x: s.x + 7,
-      y: s.y - 7,
-      class: chosen || s.id % 6 === 0 ? "" : "minor",
-      fill: chosen ? "#b1ffe6" : "#adc1cb",
-      "font-size": chosen ? 15 : 12,
-      "paint-order": "stroke",
-      stroke: "#0e191e",
-      "stroke-width": 3,
-      "pointer-events": "none",
-    });
-    label.textContent =
-      rangeMode && chosen ? s.name + "·" + distances.get(s.id) : s.name;
-  }
+  labelLayer = svg("g", { class: "labels" });
+  labelState = { active, distances };
+  showMinorLabels = scale >= 1.7;
   view();
   updateSearch();
   el("from").textContent = stars[rangeMode ? origin : start]?.name ?? "待选择";
@@ -193,9 +260,17 @@ function load(seed) {
   const countInput = el("starCount");
   if (!countInput.reportValidity()) return;
   galaxy = buildGalaxy(seed, countInput.valueAsNumber);
+  sectorSeed = seed;
+  coreIndex = new UniformGrid();
+  for (const star of galaxy.stars) {
+    coreIndex.insert(star, star.x, star.y, star.x, star.y);
+  }
+  labelMetrics.clear();
+  labelLayer = null;
   el("seed").value = seed;
   origin = start = end = null;
-  el("count").textContent = galaxy.stars.length + " 星系 / " + galaxy.edges.length + " 航线";
+  el("count").textContent =
+    galaxy.stars.length + " 星系 / " + galaxy.edges.length + " 航线";
   resetView();
   draw();
 }
@@ -296,4 +371,24 @@ map.onkeydown = (e) => {
     world.querySelector('[data-id="' + node.dataset.id + '"]').focus();
   }
 };
-fresh();
+// 星系编号只在对应的星域内有效，先按种子和数量重建星域，再恢复端点。
+const query = new URLSearchParams(location.search);
+const initialCount = Number(query.get("count"));
+if (
+  query.has("seed") &&
+  Number.isInteger(initialCount) &&
+  initialCount >= 1 &&
+  initialCount <= 1000
+) {
+  el("starCount").value = initialCount;
+  load(query.get("seed"));
+  function savedId(key) {
+    const id = Number(query.get(key));
+    return query.has(key) && galaxy.stars[id] ? id : null;
+  }
+  start = savedId("start");
+  end = start === null ? null : savedId("end");
+  origin = savedId("origin");
+  el("hops").value = query.get("hops") ?? "3";
+  setRangeMode(query.get("mode") === "range");
+} else fresh();
