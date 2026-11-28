@@ -33,6 +33,52 @@ function zoom(factor, anchor = { x: cx, y: cy }) {
   scale = next;
   view();
 }
+function drawStarBackground() {
+  // 先绘制装饰背景星点，再叠加航线与可点选的星系。
+  const noise = (n) => {
+    const v = Math.sin(n * 127.1) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  for (let i = 0; i < 540; i++) {
+    svg("circle", {
+      cx: noise(i + 1) * 1040 - 40,
+      cy: noise(i + 847) * 690 - 40,
+      r: 0.4 + noise(i + 19) * 0.7,
+      fill: "#a6c7d1",
+      opacity: 0.2 + noise(i + 57) * 0.45,
+    });
+  }
+}
+
+// 在同一组内绘制星系素材和点击区域，让指针与键盘共用一个目标。
+function drawStarMarker(star, chosen, isOrigin) {
+  const color = chosen ? "#a6ffe0" : star.hot ? "#f2c78c" : "#c6e1ed";
+  const g = svg("g", {
+    class: "node",
+    transform: "translate(" + star.x + " " + star.y + ")",
+    role: "button",
+    tabindex: 0,
+    "aria-label": star.name,
+    "data-id": star.id,
+  });
+  svg("title", {}, g).textContent = star.name;
+  svg("circle", { r: 15, fill: "transparent" }, g);
+  if (isOrigin)
+    svg(
+      "circle",
+      { r: 12, fill: "none", stroke: "#f2c78c", "stroke-width": 2 },
+      g,
+    );
+  svg("circle", { r: chosen ? 10 : 7, fill: color, opacity: 0.12 }, g);
+  svg("circle", { class: "core", r: chosen ? 4.5 : 3, fill: color }, g);
+  if (star.id % 6 === 0 || chosen)
+    svg(
+      "path",
+      { d: "M-9 0L-2 -1L0 -9L1 -2L9 0L2 1L0 9L-1 2Z", fill: color },
+      g,
+    );
+}
+
 function draw() {
   world.replaceChildren();
   const path =
@@ -47,20 +93,7 @@ function draw() {
     ? new Set(distances.keys())
     : new Set(start === null ? [] : [start, ...path]);
   const { stars, edges } = galaxy;
-  // 先绘制装饰背景星点，再叠加航线与可点选的星系。
-  for (let i = 0; i < 540; i++) {
-    const noise = (n) => {
-      const v = Math.sin(n * 127.1) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    svg("circle", {
-      cx: noise(i + 1) * 1040 - 40,
-      cy: noise(i + 847) * 690 - 40,
-      r: 0.4 + noise(i + 19) * 0.7,
-      fill: "#a6c7d1",
-      opacity: 0.2 + noise(i + 57) * 0.45,
-    });
-  }
+  drawStarBackground();
   function line(a, b, color, width) {
     svg("line", {
       x1: stars[a].x,
@@ -73,34 +106,8 @@ function draw() {
   }
   for (const edge of edges) line(edge.a, edge.b, "#465e68", 1);
   path.slice(1).forEach((id, i) => line(path[i], id, "#99efd4", 3));
-  for (const s of stars) {
-    const chosen = active.has(s.id),
-      major = s.id % 6 === 0;
-    const color = chosen ? "#a6ffe0" : s.hot ? "#f2c78c" : "#c6e1ed";
-    const g = svg("g", {
-      class: "node",
-      transform: "translate(" + s.x + " " + s.y + ")",
-      role: "button",
-      tabindex: 0,
-      "aria-label": s.name,
-      "data-id": s.id,
-    });
-    svg("title", {}, g).textContent = s.name;
-    svg("circle", { r: 15, fill: "transparent" }, g);
-    if (rangeMode && s.id === origin)
-      svg(
-        "circle",
-        { r: 12, fill: "none", stroke: "#f2c78c", "stroke-width": 2 },
-        g,
-      );
-    svg("circle", { r: chosen ? 10 : 7, fill: color, opacity: 0.12 }, g);
-    svg("circle", { class: "core", r: chosen ? 4.5 : 3, fill: color }, g);
-    if (major || chosen)
-      svg(
-        "path",
-        { d: "M-9 0L-2 -1L0 -9L1 -2L9 0L2 1L0 9L-1 2Z", fill: color },
-        g,
-      );
+  for (const star of stars) {
+    drawStarMarker(star, active.has(star.id), rangeMode && star.id === origin);
   }
   // SVG 按绘制顺序叠放，将高亮星系的标签放在最上层。
   for (const s of [...stars].sort(
