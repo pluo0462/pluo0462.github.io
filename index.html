@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>星域航图 · Astral Atlas</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>STELLAR CARTOGRAPHY</small>
+          <h1>星域航线规划器</h1>
+        </div>
+        <button id="generate" class="primary">✧　生成新星域</button>
+      </div>
+      <div class="dashboard">
+        <section class="chart">
+          <div class="bar"><b>星域视图</b><code id="count"></code></div>
+          <div class="sky">
+            <svg id="map" aria-label="可交互星域图"><g id="world"></g></svg>
+            <div class="zoom">
+              <button id="plus" aria-label="放大">＋</button
+              ><button id="minus" aria-label="缩小">−</button
+              ><button id="fit" aria-label="查看全图">⛶</button>
+            </div>
+          </div>
+          <div class="legend">
+            <span>✦　星系</span><span>━　直连航线</span
+            ><span id="key">━　规划航线</span>
+          </div>
+        </section>
+        <aside>
+          <section>
+            <small>ROUTE PLANNER</small>
+            <h2>航线规划</h2>
+            <div class="modes" role="group" aria-label="视图">
+              <button id="routeMode" aria-pressed="true">最短航线</button
+              ><button id="rangeMode" aria-pressed="false">可达范围</button>
+            </div>
+            <p id="hint" aria-live="polite"></p>
+            <div class="station">
+              <em>A</em>
+              <div><label>起点</label><b id="from"></b></div>
+            </div>
+            <div class="station" id="destination">
+              <em>B</em>
+              <div><label>终点</label><b id="to"></b></div>
+            </div>
+            <label class="budget" id="budget" hidden
+              >最多跳数
+              <input
+                id="hops"
+                type="number"
+                min="0"
+                step="1"
+                value="3"
+                required
+            /></label>
+            <div class="actions">
+              <button id="swap">⇄　交换</button
+              ><button id="clear">清除选择</button>
+            </div>
+            <div id="result" aria-live="polite"></div>
+          </section>
+          <section>
+            <small>SECTOR SEED</small>
+            <h2>星域种子</h2>
+            <form>
+              <input id="seed" required aria-label="星域种子" /><button>
+                载入
+              </button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <!-- 使用经典脚本以支持直接打开本地文件；交互脚本最后加载。 -->
+    <script src="galaxy-generator.js"></script>
+    <script src="galaxy.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

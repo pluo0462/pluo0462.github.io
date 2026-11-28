@@ -1,0 +1,273 @@
+/* 全局配色与基础排版 */
+:root {
+  color-scheme: dark;
+  --ink: #edf4f1;
+  --mint: #99efd4;
+  --line: #2b393b;
+  font-family: Inter, "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: #0b1113;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+header {
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 5vw;
+}
+header strong {
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+header i {
+  font: 32px Georgia;
+  color: var(--mint);
+  vertical-align: middle;
+}
+header span,
+small,
+code {
+  font:
+    11px Consolas,
+    monospace;
+  letter-spacing: 1.8px;
+  color: #9ab4ae;
+}
+header span {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+main {
+  max-width: 1600px;
+  margin: auto;
+  padding: 36px 5vw;
+}
+.heading,
+.bar,
+.actions,
+form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.heading {
+  margin-bottom: 24px;
+}
+small {
+  color: var(--mint);
+}
+h1 {
+  font-size: clamp(25px, 3vw, 42px);
+  margin: 6px 0 0;
+  letter-spacing: 1px;
+}
+button,
+input {
+  font: inherit;
+  border: 1px solid #384749;
+  border-radius: 6px;
+  color: inherit;
+  background: #192326;
+  padding: 8px 12px;
+}
+button {
+  cursor: pointer;
+}
+button:hover:enabled {
+  border-color: var(--mint);
+}
+button:disabled {
+  opacity: 0.43;
+  cursor: default;
+}
+.primary {
+  background: var(--mint);
+  color: #12382c;
+  font-weight: 700;
+  padding: 11px 17px;
+} /* 星图与规划面板 */
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 18px;
+  align-items: start;
+}
+section {
+  background: #111a1d;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.bar,
+.legend {
+  padding: 15px 19px;
+}
+.sky {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 37% 36%, #17333880, transparent 45%),
+    radial-gradient(ellipse at 70% 61%, #272c4580, transparent 39%), #080f16;
+  border-block: 1px solid var(--line);
+}
+#map {
+  display: block;
+  width: 100%;
+  height: clamp(400px, 55vh, 660px);
+  touch-action: none;
+  cursor: grab;
+}
+.node {
+  cursor: pointer;
+}
+.node:focus {
+  outline: none;
+}
+.node:focus .core,
+.node:hover .core {
+  stroke: white;
+  stroke-width: 3;
+}
+.zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 3px;
+}
+.zoom button {
+  padding: 5px 9px;
+}
+.legend {
+  display: flex;
+  gap: 18px;
+  font-size: 12px;
+  color: #9cafb2;
+}
+.legend span:last-child {
+  color: var(--mint);
+}
+aside {
+  display: grid;
+  gap: 16px;
+}
+aside section {
+  padding: 22px;
+}
+h2 {
+  font-size: 21px;
+  margin: 5px 0 16px;
+}
+p {
+  font-size: 14px;
+  color: var(--mint);
+}
+.station {
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.station em {
+  font: 14px Consolas;
+  color: var(--mint);
+  border: 1px solid #40635a;
+  border-radius: 50%;
+  padding: 5px 9px;
+}
+.station label,
+.station b {
+  display: block;
+}
+.station label {
+  color: #a1b3b2;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.station b {
+  font-size: 15px;
+}
+.actions button {
+  flex: 1;
+}
+form input {
+  width: 0;
+  flex: 1;
+  background: #0b1215;
+  font:
+    14px Consolas,
+    monospace;
+}
+#result:not(:empty) {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  color: var(--mint);
+}
+#result p {
+  color: #bccac7;
+  line-height: 1.8;
+  margin-bottom: 0;
+} /* 窄屏将控制面板移到星图下方。 */
+@media (max-width: 780px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+  main {
+    padding: 22px 14px;
+  }
+  header {
+    padding: 0 16px;
+    height: 54px;
+  }
+  .bar code {
+    font-size: 10px;
+  }
+  #map {
+    height: clamp(300px, 49vh, 500px);
+  }
+  aside {
+    grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  }
+  .primary {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .legend {
+    gap: 12px;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+.modes {
+  display: flex;
+  gap: 4px;
+}
+.modes button {
+  flex: 1;
+  font-size: 14px;
+}
+.modes [aria-pressed="true"] {
+  background: #284139;
+  border-color: #81c8af;
+  color: #b6ffe7;
+}
+.budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.budget input {
+  width: 85px;
+}
