@@ -25,6 +25,21 @@ function resetView() {
   cy = 305;
   view();
 }
+function updateSearch() {
+  const query = el("starSearch").value.trim().toLowerCase();
+  let count = 0;
+  for (const node of world.querySelectorAll(".node")) {
+    const matched = Boolean(query && galaxy.stars[node.dataset.id].name.toLowerCase().includes(query));
+    node.classList.toggle("search-match", matched);
+    if (matched) count++;
+  }
+  for (const label of world.querySelectorAll("[data-label-id]")) {
+    const matched = Boolean(query && galaxy.stars[label.dataset.labelId].name.toLowerCase().includes(query));
+    label.classList.toggle("search-match", matched);
+    if (matched) world.append(label);
+  }
+  el("searchStatus").textContent = query ? (count ? count + " 个匹配" : "未找到星系") : "";
+}
 // 以鼠标所在的地图坐标为缩放中心；按钮缩放默认使用视图中心。
 function zoom(factor, anchor = { x: cx, y: cy }) {
   const next = Math.min(8, Math.max(0.65, scale * factor));
@@ -62,6 +77,7 @@ function drawStarMarker(star, chosen, isOrigin) {
     "data-id": star.id,
   });
   svg("title", {}, g).textContent = star.name;
+  svg("circle", { class: "search-ring", r: 16, fill: "none" }, g);
   svg("circle", { r: 15, fill: "transparent" }, g);
   if (isOrigin)
     svg(
@@ -115,6 +131,7 @@ function draw() {
   )) {
     const chosen = active.has(s.id);
     const label = svg("text", {
+      "data-label-id": s.id,
       x: s.x + 7,
       y: s.y - 7,
       class: chosen || s.id % 6 === 0 ? "" : "minor",
@@ -129,6 +146,7 @@ function draw() {
       rangeMode && chosen ? s.name + "·" + distances.get(s.id) : s.name;
   }
   view();
+  updateSearch();
   el("from").textContent = stars[rangeMode ? origin : start]?.name ?? "待选择";
   el("to").textContent = stars[end]?.name ?? "待选择";
   el("hint").textContent =
@@ -172,10 +190,12 @@ function draw() {
   }
 }
 function load(seed) {
-  galaxy = buildGalaxy(seed);
+  const countInput = el("starCount");
+  if (!countInput.reportValidity()) return;
+  galaxy = buildGalaxy(seed, countInput.valueAsNumber);
   el("seed").value = seed;
   origin = start = end = null;
-  el("count").textContent = "80 星系 / " + galaxy.edges.length + " 航线";
+  el("count").textContent = galaxy.stars.length + " 星系 / " + galaxy.edges.length + " 航线";
   resetView();
   draw();
 }
@@ -207,6 +227,7 @@ function setRangeMode(enabled) {
 el("routeMode").onclick = () => setRangeMode(false);
 el("rangeMode").onclick = () => setRangeMode(true);
 el("hops").oninput = draw;
+el("starSearch").oninput = updateSearch;
 el("generate").onclick = fresh;
 document.querySelector("form").onsubmit = (e) => {
   e.preventDefault();

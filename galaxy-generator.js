@@ -1,4 +1,7 @@
-function buildGalaxy(seed) {
+function buildGalaxy(seed, starCount = 80) {
+  if (!Number.isInteger(starCount) || starCount < 1 || starCount > 1000) {
+    throw new RangeError("星系数量必须是 1 到 1000 的整数");
+  }
   // 将种子转换成 32 位状态。坐标、名称和星体颜色共用这条随机序列。
   let state = 2166136261;
   for (const ch of seed) state = Math.imul(state ^ ch.codePointAt(0), 16777619);
@@ -8,16 +11,20 @@ function buildGalaxy(seed) {
   }
   const stars = [];
   const names = new Set();
-  for (let id = 0; id < 80; id++) {
+  // 增大星数时按面积密度缩短间距，保留默认星图的布局。
+  const minSpacing = 35 * Math.min(1, Math.sqrt(80 / starCount));
+  for (let id = 0; id < starCount; id++) {
     let x, y, name;
     do {
       x = Math.round(45 + random() * 870);
       y = Math.round(36 + random() * 536);
-    } while (stars.some((s) => Math.hypot(s.x - x, s.y - y) < 35));
+    } while (stars.some((s) => Math.hypot(s.x - x, s.y - y) < minSpacing));
     do {
       name =
         "苍霁镜寒青赤玄夜银流霜虹云遥烁薄"[Math.floor(random() * 16)] +
         "川羽屿弦河砂海泉岚舟渊帆原晖谷湾"[Math.floor(random() * 16)];
+      // 每组 80 个星系使用独立的名称后缀，避免耗尽双字名称。
+      if (id >= 80) name += "·" + (Math.floor(id / 80) + 1);
     } while (names.has(name));
     names.add(name);
     stars.push({ id, x, y, name, hot: random() < 0.17 });

@@ -21,6 +21,10 @@
       <div class="dashboard">
         <section class="chart">
           <div class="bar"><b>星域视图</b><code id="count"></code></div>
+          <div class="star-search" role="search">
+            <input id="starSearch" type="search" aria-label="按名称搜索星系" placeholder="搜索星系名称" />
+            <span id="searchStatus" role="status"></span>
+          </div>
           <div class="sky">
             <svg id="map" aria-label="可交互星域图"><g id="world"></g></svg>
             <div class="zoom">
@@ -69,11 +73,13 @@
           </section>
           <section>
             <small>SECTOR SEED</small>
-            <h2>星域种子</h2>
+            <h2>星域设置</h2>
             <form>
-              <input id="seed" required aria-label="星域种子" /><button>
-                载入
-              </button>
+              <label for="seed">星域种子</label>
+              <input id="seed" required />
+              <label for="starCount">星系数量（1–1000）</label>
+              <input id="starCount" type="number" min="1" max="1000" step="1" value="80" required />
+              <button type="submit">载入星域</button>
             </form>
           </section>
         </aside>

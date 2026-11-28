@@ -198,9 +198,16 @@ p {
 .actions button {
   flex: 1;
 }
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+form label {
+  color: #a1b3b2;
+  font-size: 13px;
+}
 form input {
-  width: 0;
-  flex: 1;
+  width: 100%;
   background: #0b1215;
   font:
     14px Consolas,
@@ -271,3 +278,14 @@ form input {
 .budget input {
   width: 85px;
 }
+.star-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 12px;
+  font-size: 13px;
+}
+.star-search input { min-width: 0; width: min(60%, 18rem); }
+.search-ring { display: none; }
+.search-match > .search-ring { display: inline; stroke: #ffafed; stroke-width: 2; }
+#world text.search-match { display: inline !important; fill: #ffcbf3; font-weight: bold; }
