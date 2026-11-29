@@ -58,12 +58,19 @@
             <p id="hint" aria-live="polite"></p>
             <div class="station">
               <em>A</em>
-              <div><label>起点</label><b id="from"></b></div>
+              <div>
+                <label for="from">起点</label>
+                <input id="from" list="starNames" placeholder="选择或输入星系名称" autocomplete="off" />
+              </div>
             </div>
             <div class="station" id="destination">
               <em>B</em>
-              <div><label>终点</label><b id="to"></b></div>
+              <div>
+                <label for="to">终点</label>
+                <input id="to" list="starNames" placeholder="选择或输入星系名称" autocomplete="off" />
+              </div>
             </div>
+            <datalist id="starNames"></datalist>
             <label class="budget" id="budget" hidden
               >最多跳数
               <input

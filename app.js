@@ -8,6 +8,29 @@ let rangeMode = false,
 let coreIndex, labelLayer, labelState, showMinorLabels;
 const labelMetrics = new Map();
 
+// 下面这段启动代码写在函数外，页面打开并加载此脚本时会自动执行。
+// 星系编号只在对应的星域内有效，先按种子和数量重建星域，再恢复端点。
+const query = new URLSearchParams(location.search);
+const initialCount = Number(query.get("count"));
+if (
+  query.has("seed") &&
+  Number.isInteger(initialCount) &&
+  initialCount >= 1 &&
+  initialCount <= 1000
+) {
+  el("starCount").value = initialCount;
+  load(query.get("seed"));
+  function savedId(key) {
+    const id = Number(query.get(key));
+    return query.has(key) && galaxy.stars[id] ? id : null;
+  }
+  start = savedId("start");
+  end = savedId("end");
+  origin = savedId("origin");
+  el("hops").value = query.get("hops") ?? "3";
+  setRangeMode(query.get("mode") === "range");
+} else fresh();
+
 function svg(tag, attrs, parent = world) {
   const item = document.createElementNS(map.namespaceURI, tag);
   for (const [key, value] of Object.entries(attrs))
@@ -170,7 +193,9 @@ function layoutLabels() {
 function draw() {
   world.replaceChildren();
   const path =
-    rangeMode || end === null ? [] : shortestPath(galaxy.neighbors, start, end);
+    rangeMode || start === null || end === null
+      ? []
+      : shortestPath(galaxy.neighbors, start, end);
   const limit = el("hops").valueAsNumber;
   const valid = Number.isInteger(limit) && limit >= 0;
   const distances =
@@ -179,7 +204,7 @@ function draw() {
       : new Map();
   const active = rangeMode
     ? new Set(distances.keys())
-    : new Set(start === null ? [] : [start, ...path]);
+    : new Set([start, end, ...path]);
   const { stars, edges } = galaxy;
   // 链接同时携带要查看的星系和规划器的选择，供两个页面分别读取。
   const params = new URLSearchParams({
@@ -214,16 +239,16 @@ function draw() {
   showMinorLabels = scale >= 1.7;
   view();
   updateSearch();
-  el("from").textContent = stars[rangeMode ? origin : start]?.name ?? "待选择";
-  el("to").textContent = stars[end]?.name ?? "待选择";
+  el("from").value = stars[rangeMode ? origin : start]?.name ?? "";
+  el("to").value = stars[end]?.name ?? "";
   el("hint").textContent =
     start === null
-      ? "点选起点"
+      ? "请选择起点，也可在星图上点选"
       : end === null
-        ? "点选终点"
+        ? "请选择终点，也可在星图上点选"
         : "航线已规划 · 点选星系重新开始";
-  el("swap").disabled = end === null;
-  el("clear").disabled = start === null;
+  el("swap").disabled = start === null || end === null;
+  el("clear").disabled = start === null && end === null;
   const result = el("result");
   result.replaceChildren();
   if (rangeMode) {
@@ -231,8 +256,8 @@ function draw() {
     el("hint").textContent = !valid
       ? "请输入零或正整数"
       : origin === null
-        ? "点选起点，查看可达范围"
-        : "点选其他星系可更换起点";
+        ? "选择起点，查看可达范围"
+        : "更换起点可查看其他星系的可达范围";
     if (distances.size) {
       const title = document.createElement("b");
       title.textContent =
@@ -260,6 +285,7 @@ function load(seed) {
   const countInput = el("starCount");
   if (!countInput.reportValidity()) return;
   galaxy = buildGalaxy(seed, countInput.valueAsNumber);
+  el("starNames").replaceChildren(...galaxy.stars.map(({ name }) => new Option(name, name)));
   sectorSeed = seed;
   coreIndex = new UniformGrid();
   for (const star of galaxy.stars) {
@@ -282,7 +308,8 @@ function fresh() {
 }
 function select(id) {
   if (rangeMode) origin = id;
-  else if (start === null || end !== null) {
+  else if (start === null) start = id;
+  else if (end !== null) {
     start = id;
     end = null;
   } else end = id;
@@ -301,6 +328,24 @@ function setRangeMode(enabled) {
 }
 el("routeMode").onclick = () => setRangeMode(false);
 el("rangeMode").onclick = () => setRangeMode(true);
+for (const field of ["from", "to"]) {
+  const input = el(field);
+  input.onchange = () => {
+    const name = input.value.trim();
+    const star = galaxy.stars.find((item) => item.name === name);
+    if (name && !star) {
+      const previous = field === "to" ? end : rangeMode ? origin : start;
+      input.value = galaxy.stars[previous]?.name ?? "";
+      el("hint").textContent = "当前星域中找不到“" + name + "”，请从候选列表选择";
+      return;
+    }
+    const id = star?.id ?? null;
+    if (field === "to") end = id;
+    else if (rangeMode) origin = id;
+    else start = id;
+    draw();
+  };
+}
 el("hops").oninput = draw;
 el("starSearch").oninput = updateSearch;
 el("generate").onclick = fresh;
@@ -371,24 +416,3 @@ map.onkeydown = (e) => {
     world.querySelector('[data-id="' + node.dataset.id + '"]').focus();
   }
 };
-// 星系编号只在对应的星域内有效，先按种子和数量重建星域，再恢复端点。
-const query = new URLSearchParams(location.search);
-const initialCount = Number(query.get("count"));
-if (
-  query.has("seed") &&
-  Number.isInteger(initialCount) &&
-  initialCount >= 1 &&
-  initialCount <= 1000
-) {
-  el("starCount").value = initialCount;
-  load(query.get("seed"));
-  function savedId(key) {
-    const id = Number(query.get(key));
-    return query.has(key) && galaxy.stars[id] ? id : null;
-  }
-  start = savedId("start");
-  end = start === null ? null : savedId("end");
-  origin = savedId("origin");
-  el("hops").value = query.get("hops") ?? "3";
-  setRangeMode(query.get("mode") === "range");
-} else fresh();
