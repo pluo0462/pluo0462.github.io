@@ -12,7 +12,7 @@ for (const star of stars) select.add(new Option(star.name, star.id));
 // 返回链接保留原航线参数；在本页浏览其他恒星系不会修改航线端点。
 params.set("seed", seed);
 params.set("count", stars.length);
-document.getElementById("sectorLink").href = "index.html?" + params;
+document.getElementById("sectorLink").href = "planner.html?" + params;
 
 function shape(tag, attributes) {
   const node = document.createElementNS(chart.namespaceURI, tag);
@@ -25,24 +25,24 @@ function shape(tag, attributes) {
 const planetColors = ["#a9d8cd", "#dba27f", "#9daedc", "#d7bf93"];
 
 // 用星域坐标推导行星属性，同一颗恒星每次打开都有相同的轨道图。
-function generateSystem(star) {
-  const count = 3 + ((star.x + star.y) % 5);
+function generateSystem({ seedX, seedY, hot }) {
+  const count = 3 + ((seedX + seedY) % 5);
   const planets = [];
   for (let i = 0; i < count; i++) {
     const rx = 55 + (i * 235) / (count - 1);
     const ry = rx * 0.64;
-    const angle = star.x + i * 2.4 + star.y * 0.01;
+    const angle = seedX + i * 2.4 + seedY * 0.01;
     planets.push({
       number: i + 1,
       rx,
       ry,
       x: rx * Math.cos(angle),
       y: ry * Math.sin(angle),
-      radius: 4 + ((star.y + i) % 5),
-      color: planetColors[(star.x + i) % planetColors.length],
+      radius: 4 + ((seedY + i) % 5),
+      color: planetColors[(seedX + i) % planetColors.length],
     });
   }
-  return { starColor: star.hot ? "#ffcc8c" : "#c5edff", planets };
+  return { starColor: hot ? "#ffcc8c" : "#c5edff", planets };
 }
 
 function drawStar(color) {
@@ -67,6 +67,8 @@ function drawPlanet({ number, rx, ry, x, y, radius, color }) {
 }
 
 function showSystem(star) {
+  params.set("star", star.id);
+  document.getElementById("overviewLink").href = "index.html?" + params;
   const { starColor, planets } = generateSystem(star);
   select.value = star.id;
   document.getElementById("systemName").textContent = star.name + "恒星系";
