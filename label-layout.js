@@ -34,10 +34,10 @@ class UniformGrid {
 
 function placeLabel(star, bounds, cores, occupied, active) {
   const gap = 7;
-  const right = star.x + gap;
-  const left = star.x - gap - bounds.width;
-  const above = star.y - gap - bounds.height;
-  const below = star.y + gap;
+  const right = star.position.x + gap;
+  const left = star.position.x - gap - bounds.width;
+  const above = star.position.y - gap - bounds.height;
+  const below = star.position.y + gap;
   for (const [x, y] of [
     [right, above],
     [left, above],
@@ -59,8 +59,8 @@ function placeLabel(star, bounds, cores, occupied, active) {
         box.r + 5.5,
         box.b + 5.5,
         (other) => {
-          const dx = Math.max(box.l - other.x, 0, other.x - box.r);
-          const dy = Math.max(box.t - other.y, 0, other.y - box.b);
+          const dx = Math.max(box.l - other.position.x, 0, other.position.x - box.r);
+          const dy = Math.max(box.t - other.position.y, 0, other.position.y - box.b);
           const radius = active.has(other.id) ? 5.5 : 4;
           return dx * dx + dy * dy <= radius * radius;
         },

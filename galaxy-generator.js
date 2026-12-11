@@ -62,13 +62,11 @@ function buildGalaxy(seed, starCount = 80) {
   for (const list of neighbors) list.sort((a, b) => a - b);
   // 用原坐标生成名称、行星和航线，再等比扩展地图，保留旧链接的星系身份。
   const mapScale = Math.max(1, Math.sqrt(starCount / 80));
-  for (const star of stars) {
-    star.seedX = star.x;
-    star.seedY = star.y;
-    star.x *= mapScale;
-    star.y *= mapScale;
-  }
+  const NodeClass = typeof module !== "undefined" ? require("./star-system").SystemNode : SystemNode;
+  const nodes = stars.map(star => NodeClass.fromRecord({
+    ...star, seedX: star.x, seedY: star.y, x: star.x * mapScale, y: star.y * mapScale,
+  }));
   for (const edge of edges) edge.d *= mapScale;
-  return { stars, edges, neighbors, width: 960 * mapScale, height: 610 * mapScale };
+  return { stars: nodes, edges, neighbors, width: 960 * mapScale, height: 610 * mapScale };
 }
 if (typeof module !== "undefined") module.exports = { buildGalaxy };

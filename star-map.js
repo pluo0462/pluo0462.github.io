@@ -1,8 +1,8 @@
-function createStarMap(world, { stars, edges, width, height }, systemHref) {
+function createStarMap(world, { stars, edges, width, height, byId }, systemHref) {
   const coreIndex = new UniformGrid();
   const labelMetrics = new Map();
   for (const star of stars) {
-    coreIndex.insert(star, star.x, star.y, star.x, star.y);
+    coreIndex.insert(star, star.position.x, star.position.y, star.position.x, star.position.y);
   }
 
   function svg(tag, attrs, parent = world) {
@@ -31,15 +31,15 @@ function createStarMap(world, { stars, edges, width, height }, systemHref) {
 
   // 在同一组内绘制星系素材和点击区域，让指针与键盘共用一个目标。
   function drawStarMarker(star, chosen, isOrigin) {
-    const color = chosen ? "#a6ffe0" : star.hot ? "#f2c78c" : "#c6e1ed";
+    const color = chosen ? "#a6ffe0" : star.system.primaryStar.hot ? "#f2c78c" : "#c6e1ed";
     const g = svg(systemHref ? "a" : "g", {
       class: "node",
-      transform: "translate(" + star.x + " " + star.y + ")",
+      transform: "translate(" + star.position.x + " " + star.position.y + ")",
       ...(systemHref ? { href: systemHref(star.id) } : { role: "button", tabindex: 0 }),
-      "aria-label": star.name,
+      "aria-label": star.system.name,
       "data-id": star.id,
     });
-    svg("title", {}, g).textContent = star.name;
+    svg("title", {}, g).textContent = star.system.name;
     svg("circle", { class: "search-ring", r: 16, fill: "none" }, g);
     svg("circle", { r: 15, fill: "transparent" }, g);
     if (isOrigin)
@@ -65,10 +65,10 @@ function createStarMap(world, { stars, edges, width, height }, systemHref) {
     drawStarBackground();
     function line(a, b, color, width) {
       svg("line", {
-        x1: stars[a].x,
-        y1: stars[a].y,
-        x2: stars[b].x,
-        y2: stars[b].y,
+        x1: byId.get(a).position.x,
+        y1: byId.get(a).position.y,
+        x2: byId.get(b).position.x,
+        y2: byId.get(b).position.y,
         stroke: color,
         "stroke-width": width,
       });
@@ -87,7 +87,7 @@ function createStarMap(world, { stars, edges, width, height }, systemHref) {
 
       for (const star of stars) {
         const chosen = active.has(star.id);
-        const match = Boolean(query && star.name.toLowerCase().includes(query));
+        const match = Boolean(query && star.system.name.toLowerCase().includes(query));
         const endpoint = endpoints.includes(star.id);
         if (!showMinorLabels && !endpoint && !match && !chosen && star.id % 6 !== 0)
           continue;
@@ -108,8 +108,8 @@ function createStarMap(world, { stars, edges, width, height }, systemHref) {
         );
         label.textContent =
           distances.has(star.id)
-            ? star.name + "·" + distances.get(star.id)
-            : star.name;
+            ? star.system.name + "·" + distances.get(star.id)
+            : star.system.name;
         entries.push({
           star,
           label,

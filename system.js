@@ -1,17 +1,19 @@
 const params = new URLSearchParams(location.search);
 const seed = params.get("seed") ?? "AT-01";
 const count = Number(params.get("count"));
-const { stars } = buildGalaxy(
+const galaxy = openSectorMap(
   seed,
   Number.isInteger(count) && count >= 1 && count <= 1000 ? count : 80,
 );
+const { stars, byId } = galaxy;
+watchSectorMap(galaxy.key);
 const select = document.getElementById("systemSelect");
 const chart = document.getElementById("orbits");
-for (const star of stars) select.add(new Option(star.name, star.id));
+for (const { system } of stars) select.add(new Option(system.name, system.id));
 
 // 返回链接保留原航线参数；在本页浏览其他恒星系不会修改航线端点。
 params.set("seed", seed);
-params.set("count", stars.length);
+params.set("count", galaxy.baseCount);
 document.getElementById("sectorLink").href = "planner.html?" + params;
 
 function shape(tag, attributes) {
@@ -22,28 +24,7 @@ function shape(tag, attributes) {
   return node;
 }
 
-const planetColors = ["#a9d8cd", "#dba27f", "#9daedc", "#d7bf93"];
-
-// 用星域坐标推导行星属性，同一颗恒星每次打开都有相同的轨道图。
-function generateSystem({ seedX, seedY, hot }) {
-  const count = 3 + ((seedX + seedY) % 5);
-  const planets = [];
-  for (let i = 0; i < count; i++) {
-    const rx = 55 + (i * 235) / (count - 1);
-    const ry = rx * 0.64;
-    const angle = seedX + i * 2.4 + seedY * 0.01;
-    planets.push({
-      number: i + 1,
-      rx,
-      ry,
-      x: rx * Math.cos(angle),
-      y: ry * Math.sin(angle),
-      radius: 4 + ((seedY + i) % 5),
-      color: planetColors[(seedX + i) % planetColors.length],
-    });
-  }
-  return { starColor: hot ? "#ffcc8c" : "#c5edff", planets };
-}
+const planetColors = { ocean: "#a9d8cd", rocky: "#dba27f", ice: "#9daedc", gas: "#d7bf93" };
 
 function drawStar(color) {
   for (const [r, opacity] of [
@@ -55,7 +36,13 @@ function drawStar(color) {
   }
 }
 
-function drawPlanet({ number, rx, ry, x, y, radius, color }) {
+function drawPlanet(planet, count) {
+  const { orbitOrder, sizeClass, type } = planet;
+  const rx = 55 + ((orbitOrder - 1) * 235) / Math.max(1, count - 1);
+  const ry = rx * 0.64;
+  const { x, y } = planet.positionOnOrbit(rx, ry);
+  const radius = 4 + sizeClass;
+  const color = planetColors[type];
   shape("ellipse", { rx, ry, fill: "none", stroke: "#385259" });
   shape("circle", { cx: x, cy: y, r: radius, fill: color });
   shape("text", {
@@ -63,21 +50,25 @@ function drawPlanet({ number, rx, ry, x, y, radius, color }) {
     y: y - 7,
     fill: "#b9cecf",
     "font-size": 12,
-  }).textContent = number;
+  }).textContent = orbitOrder;
 }
 
-function showSystem(star) {
-  params.set("star", star.id);
+function showSystem({ id, name, primaryStar, planets }) {
+  params.set("star", id);
   document.getElementById("overviewLink").href = "index.html?" + params;
-  const { starColor, planets } = generateSystem(star);
-  select.value = star.id;
-  document.getElementById("systemName").textContent = star.name + "恒星系";
+  select.value = id;
+  document.getElementById("systemName").textContent = name + "恒星系";
   chart.replaceChildren();
-  drawStar(starColor);
-  planets.forEach(drawPlanet);
+  drawStar(primaryStar.hot ? "#ffcc8c" : "#c5edff");
+  planets.forEach(planet => drawPlanet(planet, planets.length));
   document.getElementById("planetCount").textContent = planets.length + " 颗行星";
 }
-showSystem(stars[Number(params.get("star"))] ?? stars[0]);
+if (stars.length) showSystem((byId.get(Number(params.get("star"))) ?? stars[0]).system);
+else {
+  document.getElementById("overviewLink").href = "index.html?" + params;
+  document.getElementById("systemName").textContent = "当前星域没有恒星系";
+  select.disabled = true;
+}
 select.onchange = () => {
-  showSystem(stars[select.value]);
+  showSystem(byId.get(Number(select.value)).system);
 };

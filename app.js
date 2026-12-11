@@ -25,7 +25,7 @@ if (
   load(query.get("seed"), initialCount);
   function savedId(key) {
     const id = Number(query.get(key));
-    return query.has(key) && galaxy.stars[id] ? id : null;
+    return query.has(key) && galaxy.byId.has(id) ? id : null;
   }
   start = savedId("start");
   end = savedId("end");
@@ -39,7 +39,7 @@ function updateSearch() {
   let count = 0;
   for (const node of world.querySelectorAll(".node")) {
     const matched = Boolean(
-      query && galaxy.stars[node.dataset.id].name.toLowerCase().includes(query),
+      query && galaxy.byId.get(Number(node.dataset.id)).system.name.toLowerCase().includes(query),
     );
     node.classList.toggle("search-match", matched);
     if (matched) count++;
@@ -70,11 +70,11 @@ function draw() {
   const active = rangeMode
     ? new Set(distances.keys())
     : new Set([start, end, ...path]);
-  const { stars } = galaxy;
+  const { byId } = galaxy;
   // 链接同时携带要查看的星系和规划器的选择，供两个页面分别读取。
   const params = new URLSearchParams({
     seed: sectorSeed,
-    count: stars.length,
+    count: galaxy.baseCount,
     star: (rangeMode ? origin : (end ?? start)) ?? 0,
   });
   for (const [key, value] of Object.entries({ start, end, origin })) {
@@ -90,14 +90,14 @@ function draw() {
     origin: rangeMode ? origin : null,
   });
   updateSearch();
-  el("from").value = stars[rangeMode ? origin : start]?.name ?? "";
-  el("to").value = stars[end]?.name ?? "";
+  el("from").value = byId.get(rangeMode ? origin : start)?.system.name ?? "";
+  el("to").value = byId.get(end)?.system.name ?? "";
   el("hint").textContent =
     start === null
       ? "请选择起点，也可在星图上点选"
       : end === null
         ? "请选择终点，也可在星图上点选"
-        : "航线已规划 · 点选星系重新开始";
+        : path.length ? "航线已规划 · 点选星系重新开始" : "两星系之间没有可达航线";
   el("swap").disabled = start === null || end === null;
   el("clear").disabled = start === null && end === null;
   const result = el("result");
@@ -116,7 +116,7 @@ function draw() {
       result.append(title);
       const groups = [];
       for (const [id, hops] of distances)
-        (groups[hops] ??= []).push(stars[id].name);
+        (groups[hops] ??= []).push(byId.get(id).system.name);
       groups.forEach((names, hops) => {
         const row = document.createElement("p");
         row.textContent = hops + " 跳 · " + names.join("、");
@@ -128,13 +128,14 @@ function draw() {
     const title = document.createElement("b"),
       list = document.createElement("p");
     title.textContent = path.length - 1 + " 次跳跃";
-    list.textContent = path.map((id) => stars[id].name).join(" → ");
+    list.textContent = path.map((id) => byId.get(id).system.name).join(" → ");
     result.append(title, list);
   }
 }
 function load(seed, count) {
-  galaxy = buildGalaxy(seed, count);
-  el("starNames").replaceChildren(...galaxy.stars.map(({ name }) => new Option(name, name)));
+  galaxy = openSectorMap(seed, count);
+  watchSectorMap(galaxy.key);
+  el("starNames").replaceChildren(...galaxy.stars.map(({ system: { name } }) => new Option(name, name)));
   sectorSeed = seed;
   renderMap = createStarMap(world, galaxy);
   layoutMapLabels = null;
@@ -170,10 +171,10 @@ for (const field of ["from", "to"]) {
   const input = el(field);
   input.onchange = () => {
     const name = input.value.trim();
-    const star = galaxy.stars.find((item) => item.name === name);
+    const star = galaxy.stars.find((item) => item.system.name === name);
     if (name && !star) {
       const previous = field === "to" ? end : rangeMode ? origin : start;
-      input.value = galaxy.stars[previous]?.name ?? "";
+      input.value = galaxy.byId.get(previous)?.system.name ?? "";
       el("hint").textContent = "当前星域中找不到“" + name + "”，请从候选列表选择";
       return;
     }

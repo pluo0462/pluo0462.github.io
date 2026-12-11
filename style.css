@@ -14,13 +14,46 @@
 body {
   margin: 0;
 }
-#systemSelect {
+#systemSelect,
+#editTool {
   border: 1px solid #40635a;
   border-radius: 6px;
   padding: 8px 12px;
   background: #192c28;
   color: var(--mint);
   font: inherit;
+}
+#editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 19px 15px;
+  font-size: 14px;
+}
+#editHint {
+  color: var(--mint);
+}
+#addStarDialog {
+  width: min(22rem, 90vw);
+  color: var(--ink);
+  background: #111a1d;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+#addStarDialog::backdrop {
+  background: #080f16aa;
+}
+#addStarError:empty {
+  display: none;
+}
+#addStarError {
+  margin: 0;
+  color: #f2c78c;
+}
+#editToggle[aria-expanded="true"] {
+  border-color: var(--mint);
 }
 .view-tabs {
   display: flex;
