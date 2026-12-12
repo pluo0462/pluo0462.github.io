@@ -7,14 +7,20 @@ Atlas.views.editor = function mount(app, signal) {
   const history = doc.history;
   const editor = {
     seed, state, app, signal, get galaxy() { return doc.galaxy; },
-    status, execute, select, tool, openPanel, hint,
+    status, execute, select, tool, openPanel, hint, refresh,
   };
   const overlay = editor.overlay = AtlasEditor.createOverlay(editor);
   const inspector = editor.inspector = AtlasEditor.createInspector(editor);
+  const network = editor.network = AtlasEditor.createNetwork(editor);
+  editor.measure = AtlasEditor.createMeasure(editor);
+  const search = AtlasEditor.installSearch(editor);
   const map = el("overviewMap");
   const gestures = AtlasEditor.interaction(editor);
   editor.viewport = createMapViewport(map, overlay.zoom, {
-    ...gestures, signal, onViewChange: overlay.viewChanged,
+    ...gestures, signal, onViewChange() {
+      overlay.viewChanged();
+      network.viewChanged();
+    },
   });
 
   function hint(message) {
@@ -22,6 +28,9 @@ Atlas.views.editor = function mount(app, signal) {
       select: "点击选择 · 拖动星系移动 · 拖动空白平移",
       pan: "拖动平移星图 · 滚轮缩放",
       add: "点击地图空白处添加恒星系",
+      auto: "选择作用范围后生成预览 · Esc 取消",
+      measure: "点击选择测量起点 · Esc 退出",
+      impact: "正在预览 · 确认前不会修改星图 · Esc 取消",
       link: state.interaction ? "选择目标星系 · Esc 取消" : "选择航线起点",
     };
     el("editHint").textContent = message || instructions[state.tool];
@@ -49,21 +58,29 @@ Atlas.views.editor = function mount(app, signal) {
       button.setAttribute("aria-pressed", String(state.tool === button.dataset.tool));
     map.dataset.mode = state.tool;
     overlay.select();
-    inspector.render();
+    if (state.panelTab === "properties") inspector.render();
+    network.render();
     status();
     hint();
   }
   function select(selection) {
+    network.reset();
+    network.tab(false);
     state.selection = selection;
     state.interaction = null;
     state.tool = "select";
     if (selection && !state.inspectorOpen) openPanel(true);
     refresh();
   }
-  function tool(mode, start) {
+  function tool(mode, start, configured = false) {
+    network.reset();
+    const special = ["auto", "measure", "impact"].includes(mode);
+    network.tab(special);
+    if (special) openPanel(true);
+    if (mode === "auto" && !configured) network.initAuto(state.selection?.id);
     state.tool = mode;
-    state.selection = start === undefined ? null : star(start);
-    state.interaction = start === undefined ? null : { kind: "link", id: start };
+    if (!special || start !== undefined) state.selection = start === undefined ? null : star(start);
+    state.interaction = mode === "link" && start !== undefined ? { kind: "link", id: start } : null;
     refresh();
   }
   function execute(command, action, previous = state.selection) {
@@ -80,6 +97,7 @@ Atlas.views.editor = function mount(app, signal) {
   function changed(change) {
     if (typeof change === "string") return;
     const { selection, label, action, type } = change;
+    search.clear();
     if (type !== "metadata") {
       const focused = document.activeElement.closest(".node")?.dataset.id;
       state.draft = null;
@@ -89,7 +107,13 @@ Atlas.views.editor = function mount(app, signal) {
         const target = map.querySelector('[data-id="' + focused + '"]') ?? el("select");
         target.focus({ preventScroll: true });
       }
-    } else status();
+    } else {
+      if (state.panelTab === "network") {
+        network.reset();
+        tool("select");
+      }
+      status();
+    }
     hint((action === "undo" ? "已撤销 · " : action === "redo" ? "已重做 · " : "已完成 · ") + label);
   }
 

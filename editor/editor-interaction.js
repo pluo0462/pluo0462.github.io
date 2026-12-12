@@ -30,12 +30,15 @@ AtlasEditor.interaction = function (editor) {
       if (preview) return;
       // 拖动期间维持画布尺寸，避免面板展开改变坐标变换。
       state.interaction = { kind: "drag", id };
+      editor.network.reset();
+      editor.network.tab(false);
+      map.classList.add("moving-star");
       if (state.selection?.id !== id) {
         state.selection = star(id);
         el("selection").textContent = "已选择 1 个星系";
         overlay.select();
-        inspector.render();
       }
+      inspector.render();
       preview = overlay.drag(id);
     }
     function restore() {
@@ -44,6 +47,8 @@ AtlasEditor.interaction = function (editor) {
       preview(original);
       inspector.coords(original);
       state.interaction = null;
+      map.classList.remove("moving-star");
+      editor.network.paint();
       editor.hint();
     }
     return {
@@ -83,7 +88,10 @@ AtlasEditor.interaction = function (editor) {
         if (event.buttons && state.tool !== "select") overlay.clear();
         return;
       }
-      if (state.tool === "add") {
+      if (state.tool === "measure") {
+        const node = event.target.closest(".node");
+        editor.measure.hover(node ? +node.dataset.id : null, point);
+      } else if (state.tool === "add") {
         const { error, warning } = checkPosition(editor.galaxy, point);
         overlay.preview(point, null, Boolean(error));
         editor.hint(error || warning);
@@ -101,6 +109,12 @@ AtlasEditor.interaction = function (editor) {
     const node = target.closest(".node"), line = target.closest(".route-hit");
     const id = node ? Number(node.dataset.id) : null;
     if (state.space || state.tool === "pan") return;
+    if (state.tool === "measure") return editor.measure.click(id, point);
+    if (state.tool === "impact") return;
+    if (state.tool === "auto") {
+      if (node) editor.network.origin(id);
+      return;
+    }
     if (state.tool === "select") {
       const selection = node ? star(id) : line ? route(+line.dataset.a, +line.dataset.b) : null;
       inspector.guard(() => editor.select(selection));
@@ -140,6 +154,20 @@ AtlasEditor.interaction = function (editor) {
     if (event.code === "Space") release();
   }, { signal });
   document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.panelTab === "network" &&
+        !editor.app.busy && !event.isComposing && !document.querySelector("dialog[open]") &&
+        event.target.closest("#network")) {
+      event.preventDefault();
+      editor.network.cancel();
+      return;
+    }
+    if (!editor.app.busy && !document.querySelector("dialog[open]") && !event.isComposing &&
+        state.interaction?.kind !== "drag" && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      el("lookup").focus();
+      el("lookup").select();
+      return;
+    }
     if (editor.app.busy || event.isComposing || event.altKey || document.querySelector("dialog[open]") ||
         event.target.closest("input, textarea, select, [contenteditable]")) return;
     const key = event.key.toLowerCase();
@@ -153,14 +181,17 @@ AtlasEditor.interaction = function (editor) {
       el(key === "y" || event.shiftKey ? "redo" : "undo").click();
       return;
     }
-    const tools = { v: "select", h: "pan", l: "link", s: "add" };
+    const tools = { v: "select", h: "pan", l: "link", s: "add", a: "auto", m: "measure" };
     if (key === " " && !event.target.closest("a") &&
         (!event.target.closest("button") || event.target.closest("#tools"))) {
       state.space = true;
       map.classList.add("panning");
     } else if (Object.hasOwn(tools, key)) el(tools[key]).click();
     else if (key === "delete") el("remove").click();
-    else if (key === "escape") inspector.guard(() => editor.tool("select"));
+    else if (key === "escape") inspector.guard(() => {
+      if (state.panelTab === "network") editor.network.cancel();
+      else editor.tool("select");
+    });
     else if (key === "f") center();
     else if (key === "0") editor.viewport.fit();
     else return;

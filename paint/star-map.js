@@ -164,7 +164,8 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
 
       for (const star of stars) {
         const chosen = active.has(star.id);
-        const match = Boolean(query && star.system.name.toLowerCase().includes(query));
+        const match = query instanceof Set ? query.has(star.id) :
+          Boolean(query && star.system.name.toLowerCase().includes(query));
         const endpoint = endpoints.includes(star.id);
         if (!showMinorLabels && !endpoint && !match && !chosen && star.id % 6 !== 0)
           continue;

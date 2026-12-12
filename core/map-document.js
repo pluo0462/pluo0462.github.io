@@ -68,10 +68,10 @@ class MapDocument {
     return this.reset(file.metadata, file.generator, { ...file.galaxy, stars }, file.version);
   }
 
-  exportJSON() {
-    const { width, height, nextId, stars, edges } = this.galaxy;
+  exportJSON(galaxy = this.galaxy, metadata = this.metadata) {
+    const { width, height, nextId, stars, edges } = galaxy;
     return JSON.stringify({
-      format: "astral-atlas", version: 3, metadata: this.metadata, generator: this.generator,
+      format: "astral-atlas", version: 3, metadata, generator: this.generator,
       galaxy: { width, height, nextId, stars, edges: edges.map(({ a, b }) => ({ a, b })) },
     }, null, 2);
   }
@@ -110,6 +110,11 @@ class MapDocument {
     if (record.type === "metadata") {
       record.after.metadata.name = command.name.trim();
       record.after.metadata.description = command.description;
+    }
+    if (record.after.edges?.length && ["editRoutes", "removeStarAndReconnect"].includes(record.type)) {
+      const next = AtlasEditor.applyRecord(this.galaxy, record, false);
+      const json = this.exportJSON({ ...this.galaxy, ...next }, record.after.metadata);
+      if (new Blob([json]).size > MapIO.limit) throw new Error("操作后文件超过 32 MiB，请减少新增航线");
     }
     record.after.revision = ++this.history.sequence;
     return this.apply(record);

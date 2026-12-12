@@ -92,6 +92,21 @@ function createMapViewport(map, onZoom, options = {}) {
   return Object.assign(setBounds, {
     point, fit, cancel,
     getScale: () => scale,
+    focus(points) {
+      if (!points.length || gesture?.drag) return;
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      for (const { x, y } of points) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      cx = left + (right - left) / 2;
+      cy = top + (bottom - top) / 2;
+      const target = points.length === 1 ? Math.max(scale, 1.8, width / 720, height / 480) :
+        Math.min(width / (right - left + 70), height / (bottom - top + 70));
+      zoom(target / scale);
+    },
     center({ x, y }) {
       if (gesture?.drag) return;
       cx = x;

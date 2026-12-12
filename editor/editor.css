@@ -227,3 +227,133 @@ dialog h2 { margin-bottom: 18px; }
   #panel { flex-basis: min(34dvh, 270px); }
   footer { padding: 5px 10px; }
 }
+/* 搜索、网络检查和操作预览 */
+.lookup {
+  position: relative;
+  flex: 1 1 150px;
+  max-width: 320px;
+  margin-left: auto;
+}
+#lookup { width: 100%; padding-right: 44px; }
+.lookup kbd {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+.lookup:focus-within kbd, #lookup:not(:placeholder-shown) + kbd { display: none; }
+#matches {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 5px);
+  left: 0;
+  width: max(100%, 226px);
+  max-height: 45dvh;
+  overflow: auto;
+  border: 1px solid #40635a;
+  background: #101f22;
+  border-radius: 8px;
+  padding: 6px;
+  box-shadow: 0 10px 28px #0008;
+}
+#matches small { display: block; padding: 8px; }
+#panel { padding-top: 0; }
+.panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding-block: 12px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.panel-head button:not(#closePanel) { flex: 1; }
+#panelTitle { margin-bottom: 14px; }
+#network, .net-body, .net-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+#network summary { cursor: pointer; padding: 9px 0; color: var(--ink); }
+#network > details { border-bottom: 1px solid var(--line); padding-bottom: 7px; }
+.net-body summary { font-size: 13px; }
+#network label { display: grid; gap: 6px; color: #b9cecb; }
+#network label:has(input[type=checkbox]) { display: flex; align-items: center; cursor: pointer; }
+#network input[type=checkbox] { accent-color: var(--mint); }
+#network label[class^=layer-]::after {
+  content: "";
+  margin-left: auto;
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+#network .layer-bridges::after { border-color: var(--warning); width: 18px; height: 0; }
+#network .layer-points::after { border-color: var(--warning); transform: rotate(45deg); border-radius: 0; }
+#network .layer-isolated::after { border: 1px dashed var(--danger); }
+#network .layer-hubs::after { border: 3px double #8fc8ff; }
+#network .layer-leaves::after { border-color: #b6a0e8; }
+#network .layer-regions::after { border-color: #8cc8ff #f2c78c #c7a3ff #77dfba; }
+#network .layer-lengths::after { content: "1.2"; width: auto; height: auto; border: 0; font-size: 12px; }
+#network select { min-width: 0; width: 100%; }
+#network p { color: #b9cecb; margin: 0; line-height: 1.65; }
+#network p.notice { color: var(--warning); }
+#network small, .muted { color: var(--muted); font: inherit; font-size: 13px; letter-spacing: 0; }
+.net-status { color: var(--mint); }
+.net-list { max-height: 204px; overflow: auto; gap: 2px; }
+.net-list button, #matches button {
+  text-align: left;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 6px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  background: #142125;
+}
+.net-list button:hover, #matches button:hover, button.current, #matches .current,
+#panel button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #1e3933;
+  border-color: #46796d;
+}
+.pages { display: flex; justify-content: space-between; }
+.pages:empty { display: none; }
+#overviewMap[data-mode=measure] { cursor: crosshair; }
+#analysisLayer, #proposal { fill: none; stroke-width: 1.7; }
+#analysisLayer path, #proposal path, #proposal line { vector-effect: non-scaling-stroke; }
+#proposal path { stroke-width: 3; }
+#proposal text, .lengths text {
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #080f16;
+  fill: #b6cdcf;
+}
+#proposal text { stroke-width: 3; font-size: 13px; fill: var(--warning); }
+.moving-star #analysisLayer, .moving-star .lengths { visibility: hidden; }
+.node.dim, .route-base.dim { opacity: .18; }
+.route-base.cut { opacity: .08; }
+.node.search-match { opacity: 1; }
+.node.search-match .search-ring { display: inline; stroke: #ffafed; }
+#network .primary { color: #12382c; }
+@media (max-width: 899px) {
+  .lookup { max-width: 240px; }
+  #tools { gap: 3px; }
+  #tools button { padding: 6px; }
+  #panel { padding-top: 0; }
+}
+@media (max-width: 700px) {
+  .lookup { flex-basis: 110px; }
+  .lookup kbd { display: none; }
+  #lookup { padding: 6px; }
+  #matches { left: auto; right: 0; max-width: 68vw; }
+  #tools button { flex-direction: column; gap: 3px; }
+}
+@media (max-width: 480px) {
+  #sectorName { display: none; }
+  #matches { right: auto; left: -46px; }
+  #tools button { padding-inline: 4px; }
+}

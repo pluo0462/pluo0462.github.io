@@ -18,8 +18,8 @@ AtlasEditor.createInspector = function (editor) {
     item.onclick = action;
     return item;
   }
-  function stats(rows) {
-    const list = element(panel, "dl");
+  function stats(rows, parent = panel) {
+    const list = element(parent, "dl");
     for (const [key, value] of rows) {
       element(list, "dt", key);
       element(list, "dd", value);
@@ -105,16 +105,7 @@ AtlasEditor.createInspector = function (editor) {
     editor.status();
   }
   function remove() {
-    const s = state.selection;
-    if (!s) return;
-    const isStar = s.type === "star";
-    const neighbors = isStar ? editor.galaxy.neighbors[s.id] : [];
-    const title = isStar ? "删除恒星系「" + name(s.id) + "」？" : "断开 " + name(s.a) + " ↔ " + name(s.b) + "？";
-    const lines = isStar ? ["将同时删除 " + neighbors.length + " 条直连航线", ...neighbors.map(id => name(s.id) + " — " + name(id))] : [];
-    lines.push("本次操作可以撤销。");
-    confirm(title, lines, [
-      ["取消"], ["确认删除", () => editor.execute({ ...s, type: isStar ? "removeStar" : "removeRoute" }), "danger"],
-    ]);
+    editor.network.removal();
   }
   function discard() {
     state.draft = null;
@@ -140,6 +131,7 @@ AtlasEditor.createInspector = function (editor) {
     panel.replaceChildren();
     el("panel").scrollTop = 0;
     const title = el("panelTitle");
+    const analysis = NetworkAnalysis.analyze(galaxy);
     if (state.interaction?.kind === "link") {
       title.textContent = "创建航线";
       stats([["起点", name(s.id)], ["航线方向", "双向"]]);
@@ -165,7 +157,13 @@ AtlasEditor.createInspector = function (editor) {
       const { first, second } = system.generationSeed;
       fields = form(panel, position, s.id);
       stats([["星系编号", s.id], ["行星数量", system.planets.length], ["小行星带", system.asteroidBelts.length],
-        ["生成种子", first + " · " + second]]);
+        ["生成种子", first + " · " + second],
+        ["所属区域", analysis.componentById.get(s.id) + 1],
+        ["关键星系", analysis.articulationPoints.has(s.id) ? "是" : "否"],
+        ["移除后区域", analysis.parts.get(s.id)]]);
+      if (analysis.articulationPoints.has(s.id))
+        button(panel, "查看影响范围", () => guard(remove));
+      button(panel, "自动连接", () => guard(() => editor.tool("auto")));
       const neighbors = galaxy.neighbors[s.id];
       element(panel, "b", "直连航线 · " + neighbors.length);
       const list = element(panel, "div", undefined, "neighbors");
@@ -180,11 +178,18 @@ AtlasEditor.createInspector = function (editor) {
       button(panel, "删除恒星系", () => guard(remove), "danger");
     } else {
       title.textContent = "航线属性";
+      const bridge = analysis.bridgeByKey.get(NetworkAnalysis.key(s.a, s.b));
       stats([
         ["端点 A", name(s.a)], ["端点 B", name(s.b)],
         ["航线距离", distance(node(s.a).position, node(s.b).position).toFixed(2)],
         ["航线方向", "双向"],
+        ["网络类型", bridge ? "关键航线" : "普通航线"],
       ]);
+      if (bridge) {
+        element(panel, "p", "断开后将分为 " + bridge.smaller + " 和 " + bridge.larger + " 个星系的两个区域。");
+        button(panel, "寻找替代航线", () => editor.network.removal(true));
+      }
+      button(panel, "预览断开影响", remove);
       for (const [label, id] of [["A", s.a], ["B", s.b]]) {
         button(panel, "定位端点 " + label, () => {
           editor.select(star(id));
@@ -195,7 +200,7 @@ AtlasEditor.createInspector = function (editor) {
     }
   }
   return {
-    render, guard, add, remove, discard,
+    render, guard, add, remove, discard, element, button, stats, confirm,
     coords: point => fields?.coords(point),
     get adding() { return Boolean(addForm); },
     error(message) {

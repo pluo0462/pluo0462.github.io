@@ -13,6 +13,49 @@ AtlasEditor.checkPosition = function (galaxy, point, id) {
   return { warning: near ? "与附近星系相距不足 30 个地图单位" : "" };
 };
 
+// 在创建历史记录前校验整批变更，保留原边的方向和顺序供撤销使用。
+AtlasEditor.editRoutes = function (galaxy, record, command) {
+  const { byId, edges } = galaxy;
+  const { key, limit } = NetworkAnalysis;
+  const { before, after } = record;
+  const { addEdges = [], removeEdges = [] } = command;
+  const removing = command.type === "removeStarAndReconnect";
+  const removed = removing ? command.id : null;
+  if (removing && !byId.has(removed)) throw new Error("找不到该恒星系");
+  if (addEdges.length > limit) throw new Error("单次最多新增 " + limit + " 条航线");
+  const keys = new Set(edges.map(e => key(e.a, e.b)));
+  const cuts = new Set();
+  for (const { a, b } of removeEdges) {
+    const k = key(a, b);
+    if (removing || !keys.has(k) || cuts.has(k) || !byId.has(a) || !byId.has(b))
+      throw new Error("待删除航线无效");
+    cuts.add(k);
+  }
+  if (removing) {
+    before.node = byId.get(removed);
+    record.index = galaxy.stars.indexOf(before.node);
+  }
+  edges.forEach((edge, index) => {
+    if (edge.a === removed || edge.b === removed || cuts.has(key(edge.a, edge.b)))
+      before.edges.push({ index, edge });
+  });
+  for (const { a, b } of addEdges) {
+    if (!byId.has(a) || !byId.has(b) || a === b || a === removed || b === removed)
+      throw new Error("新增航线的端点无效");
+    const k = key(a, b);
+    if (keys.has(k)) throw new Error("存在重复航线");
+    keys.add(k);
+    after.edges.push({ index: edges.length - before.edges.length + after.edges.length,
+      edge: { a: Math.min(a, b), b: Math.max(a, b) } });
+  }
+  if (!removing && !addEdges.length && !cuts.size) return null;
+  if (addEdges.length === 1) after.selection = AtlasEditor.route(addEdges[0].a, addEdges[0].b);
+  else if (!removing && !cuts.size) after.selection = before.selection;
+  record.label = (removing ? "删除「" + before.node.system.name + "」 · " : "") +
+    "移除 " + before.edges.length + " 条，新增 " + addEdges.length + " 条航线";
+  return record;
+};
+
 // 只保留变动的记录及原顺序，避免为每一步历史复制整张星图。
 AtlasEditor.command = function (galaxy, seed, selection, command) {
   const { stars, edges, byId, nextId } = galaxy;
@@ -21,6 +64,8 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
   const before = { selection, edges: [] };
   const after = { selection: null, edges: [] };
   const record = { type, before, after };
+  if (type === "editRoutes" || type === "removeStarAndReconnect")
+    return AtlasEditor.editRoutes(galaxy, record, command);
   if (type === "addRoute" || type === "removeRoute") {
     const pair = route(command.a, command.b);
     const { a, b } = pair;

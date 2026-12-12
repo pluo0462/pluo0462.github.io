@@ -70,7 +70,7 @@ AtlasEditor.createOverlay = function (editor) {
       mark(nodes.get(id), "selected");
     }
     clear();
-    layout("", minor);
+    layout(editor.state.matches, minor);
   }
   function preview(point, target, invalid) {
     clear();
@@ -106,10 +106,18 @@ AtlasEditor.createOverlay = function (editor) {
   function zoom(scale) {
     if (minor !== (scale >= 1.7)) {
       minor = scale >= 1.7;
-      layout("", minor);
+      layout(editor.state.matches, minor);
     }
     el("scale").textContent = "缩放 " + Math.round(scale * 100) + "%";
   }
   return { rebuild, select, clear, preview, drag, zoom,
+    nodes, routes,
+    search(ids) {
+      for (const id of editor.state.matches) nodes.get(id)?.classList.remove("search-match");
+      editor.state.matches = ids;
+      for (const id of ids) nodes.get(id)?.classList.add("search-match");
+      layout(ids, minor);
+      editor.network?.paint();
+    },
     viewChanged: () => layout?.viewChanged(), dispose: () => layout?.dispose() };
 };

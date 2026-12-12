@@ -6,6 +6,8 @@ const AtlasEditor = {
   createState() {
     return {
       tool: "select", selection: null, interaction: null, draft: null,
+      panelTab: "properties", layers: new Set(), preview: null, measurement: null,
+      focusedComponent: null, matches: new Set(),
       space: false,
       inspectorOpen: matchMedia("(min-width: 900px)").matches,
     };
