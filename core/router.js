@@ -1,7 +1,7 @@
 Object.assign(Atlas, {
   async loadTemplates() {
     this.templates.set("overview", document.getElementById("overviewTemplate").content);
-    const paths = { planner: "planner.html", system: "system.html", editor: "editor/index.html" };
+    const paths = { planner: "planner.html", system: "system.html", planet: "planet.html", editor: "editor/index.html" };
     await Promise.all(Object.entries(paths).map(async ([name, path]) => {
       const response = await fetch(path);
       if (!response.ok) throw new Error("无法加载 " + path);
@@ -30,7 +30,7 @@ Object.assign(Atlas, {
     history.replaceState({ index: this.index, epoch: this.epoch }, "", this.url);
     for (const link of document.querySelectorAll(".view-tabs a")) {
       link.href = this.href(link.dataset.view);
-      if (link.dataset.view === this.view) link.setAttribute("aria-current", "page");
+      if (link.dataset.view === (this.view === "planet" ? "system" : this.view)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
   },
@@ -45,6 +45,7 @@ Object.assign(Atlas, {
     for (const key of ["star", "start", "end", "origin"]) {
       if (params.has(key) && !this.doc.galaxy.byId.has(Number(params.get(key)))) params.delete(key);
     }
+    document.getElementById("systemStyles").media = ["system", "planet"].includes(view) ? "all" : "not all";
     document.getElementById("editorStyles").media = view === "editor" ? "all" : "not all";
     document.getElementById("outlet").replaceChildren(this.templates.get(view).cloneNode(true));
     this.update();

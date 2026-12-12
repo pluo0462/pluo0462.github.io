@@ -23,7 +23,7 @@ function validateMapFile(data) {
   const stars = galaxy.stars.map((entry, i) => {
     const prefix = "第 " + (i + 1) + " 个星系";
     check(object(entry?.system) && object(entry.position), prefix + "缺少实体或位置");
-    const { id, name, generationSeed, primaryStar, planets, sites } = entry.system;
+    const { id, name, generationSeed, generationVersion = 1, primaryStar, planets, sites } = entry.system;
     const { x, y } = entry.position;
     check(integer(id) && !ids.has(id), prefix + "编号无效或重复");
     check(id < nextId, "下一编号必须大于所有星系编号");
@@ -33,6 +33,7 @@ function validateMapFile(data) {
     check(Number.isFinite(x) && x >= 0 && x <= width &&
       Number.isFinite(y) && y >= 0 && y <= height, prefix + "坐标越界");
     check(integer(generationSeed?.first) && integer(generationSeed?.second), prefix + "生成种子无效");
+    check([1, 2].includes(generationVersion), prefix + "生成版本无效");
     check(typeof primaryStar?.hot === "boolean", prefix + "恒星属性无效");
     check(Array.isArray(planets) && Array.isArray(sites), prefix + "的行星或设施列表无效");
     const planetIds = new Set(), orbits = new Set();
@@ -49,7 +50,7 @@ function validateMapFile(data) {
     // 设施尚无固定模型，仅作为 JSON 数据原样往返。
     return {
       system: {
-        id, name: name.trim(), generationSeed: { first: generationSeed.first, second: generationSeed.second },
+        id, name: name.trim(), generationVersion, generationSeed: { first: generationSeed.first, second: generationSeed.second },
         primaryStar: { hot: primaryStar.hot }, planets: bodies, sites: structuredClone(sites),
       },
       position: { x, y },

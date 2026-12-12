@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>星域航图</title>
+    <script>location.replace("index.html" + location.search + "#planet");</script>
+  </head>
+  <body>
+    <template id="view">
+    <main>
+      <div class="heading">
+        <div>
+          <small>PLANETARY ARCHIVE</small>
+          <h1 id="systemName"></h1>
+          <p id="summary"></p>
+        </div>
+        <a id="returnLink"></a>
+      </div>
+      <div id="explorer" class="archive">
+        <section class="portrait sky">
+          <svg id="portrait" viewBox="-175 -135 350 270" aria-hidden="true"></svg>
+        </section>
+        <section class="profile">
+          <div class="identity">
+            <div aria-live="polite">
+              <small id="category"></small>
+              <h2 id="bodyName"></h2>
+              <div id="kind"></div>
+            </div>
+          </div>
+          <p id="description"></p>
+          <div id="rating"></div>
+          <div class="modes" id="tabs"></div>
+          <div id="facts"></div>
+          <nav class="pager">
+            <a id="prev">← 上一颗</a>
+            <a id="next">下一颗 →</a>
+          </nav>
+        </section>
+      </div>
+      <footer>数据为模拟估算值 · 轨道距离以天文单位（AU）表示</footer>
+    </main>
+    </template>
+  </body>
+</html>
