@@ -33,6 +33,6 @@
 #sectorName {
   overflow-wrap: anywhere;
 }
-.map-link[inert] {
+.view-tabs[inert] {
   opacity: 0.5;
 }

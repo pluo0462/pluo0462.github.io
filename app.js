@@ -3,6 +3,7 @@ const map = el("map"),
   world = el("world");
 let galaxy, start, end, scale;
 let sectorSeed;
+let viewedStar = null;
 let rangeMode = false,
   origin = null;
 let renderMap, layoutMapLabels, showMinorLabels;
@@ -30,8 +31,9 @@ if (
   start = savedId("start");
   end = savedId("end");
   origin = savedId("origin");
+  viewedStar = savedId("star");
   el("hops").value = query.get("hops") ?? "3";
-  setRangeMode(query.get("mode") === "range");
+  setRangeMode(query.get("mode") === "range", true);
 } else load("AT-01", 80);
 
 function updateSearch() {
@@ -75,15 +77,14 @@ function draw() {
   const params = new URLSearchParams({
     seed: sectorSeed,
     count: galaxy.baseCount,
-    star: (rangeMode ? origin : (end ?? start)) ?? 0,
+    star: viewedStar ?? (rangeMode ? origin : (end ?? start)) ?? 0,
   });
   for (const [key, value] of Object.entries({ start, end, origin })) {
     if (value !== null) params.set(key, value);
   }
   if (rangeMode) params.set("mode", "range");
   params.set("hops", el("hops").value);
-  el("systemLink").href = "system.html?" + params;
-  el("overviewLink").href = "index.html?" + params;
+  for (const link of document.querySelectorAll(".view-tabs a")) link.search = params.toString();
   layoutMapLabels = renderMap({
     active, distances, path,
     endpoints: rangeMode ? [origin] : [start, end],
@@ -146,6 +147,7 @@ function load(seed, count) {
   draw();
 }
 function select(id) {
+  viewedStar = null;
   if (rangeMode) origin = id;
   else if (start === null) start = id;
   else if (end !== null) {
@@ -154,7 +156,8 @@ function select(id) {
   } else end = id;
   draw();
 }
-function setRangeMode(enabled) {
+function setRangeMode(enabled, restoring = false) {
+  if (!restoring && enabled !== rangeMode) viewedStar = null;
   rangeMode = enabled;
   // 两种视图独立保存选择；范围视图尚无起点时，沿用航线起点。
   if (enabled && origin === null) origin = start;
@@ -179,6 +182,7 @@ for (const field of ["from", "to"]) {
       return;
     }
     const id = star?.id ?? null;
+    viewedStar = null;
     if (field === "to") end = id;
     else if (rangeMode) origin = id;
     else start = id;
@@ -188,11 +192,13 @@ for (const field of ["from", "to"]) {
 el("hops").oninput = draw;
 el("starSearch").oninput = updateSearch;
 el("clear").onclick = () => {
+  viewedStar = null;
   if (rangeMode) origin = null;
   else start = end = null;
   draw();
 };
 el("swap").onclick = () => {
+  viewedStar = null;
   [start, end] = [end, start];
   draw();
 };

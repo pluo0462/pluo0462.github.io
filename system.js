@@ -14,7 +14,9 @@ for (const { system } of stars) select.add(new Option(system.name, system.id));
 // 返回链接保留原航线参数；在本页浏览其他恒星系不会修改航线端点。
 params.set("seed", seed);
 params.set("count", galaxy.baseCount);
-document.getElementById("sectorLink").href = "planner.html?" + params;
+function updateNavigation() {
+  for (const link of document.querySelectorAll(".view-tabs a")) link.search = params.toString();
+}
 
 function shape(tag, attributes) {
   const node = document.createElementNS(chart.namespaceURI, tag);
@@ -55,7 +57,7 @@ function drawPlanet(planet, count) {
 
 function showSystem({ id, name, primaryStar, planets }) {
   params.set("star", id);
-  document.getElementById("overviewLink").href = "index.html?" + params;
+  updateNavigation();
   select.value = id;
   document.getElementById("systemName").textContent = name + "恒星系";
   chart.replaceChildren();
@@ -65,7 +67,7 @@ function showSystem({ id, name, primaryStar, planets }) {
 }
 if (stars.length) showSystem((byId.get(Number(params.get("star"))) ?? stars[0]).system);
 else {
-  document.getElementById("overviewLink").href = "index.html?" + params;
+  updateNavigation();
   document.getElementById("systemName").textContent = "当前星域没有恒星系";
   select.disabled = true;
 }

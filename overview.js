@@ -7,9 +7,7 @@ watchSectorMap(galaxy.key);
 
 params.set("seed", seed);
 params.set("count", baseCount);
-document.getElementById("sectorLink").href = "planner.html?" + params;
-document.getElementById("systemLink").href = "system.html?" + params;
-document.getElementById("editorLink").href = "editor/index.html?" + params;
+for (const link of document.querySelectorAll(".view-tabs a")) link.search = params.toString();
 function systemHref(id) {
   const target = new URLSearchParams(params);
   target.set("star", id);

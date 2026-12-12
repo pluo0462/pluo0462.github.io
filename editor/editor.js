@@ -23,8 +23,8 @@ let showMinorLabels = false;
 
 params.set("seed", seed);
 params.set("count", baseCount);
-const overviewLink = document.getElementById("overviewLink");
-overviewLink.href = "../index.html?" + params;
+const navigation = document.querySelector(".view-tabs");
+for (const link of navigation.querySelectorAll("a")) link.search = params.toString();
 document.getElementById("sectorName").textContent = "星域 · " + seed;
 hint.textContent = instructions[tool.value];
 
@@ -55,7 +55,7 @@ tool.onchange = () => {
 };
 
 async function commit(stars, edges, message, nextId = galaxy.nextId) {
-  saving = overviewLink.inert = tool.disabled = true;
+  saving = navigation.inert = tool.disabled = true;
   try {
     await galaxy.save(stars, edges, nextId);
     galaxy = openSectorMap(seed, baseCount);
@@ -67,7 +67,7 @@ async function commit(stars, edges, message, nextId = galaxy.nextId) {
     hint.textContent = error.name === "Error" ? error.message : "保存失败，请检查浏览器存储权限和剩余空间";
     return false;
   } finally {
-    saving = overviewLink.inert = tool.disabled = false;
+    saving = navigation.inert = tool.disabled = false;
   }
 }
 
