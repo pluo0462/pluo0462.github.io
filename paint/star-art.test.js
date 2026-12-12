@@ -62,6 +62,61 @@ function setup() {
   return { ...api, frames, tick };
 }
 
+test("环带跨间隙拖动，经过行星时报警，移出后恢复并保持带宽", () => {
+  const model = require("../star-system");
+  const source = readFileSync(join(__dirname, "../system-interaction.js"), "utf8");
+  const move = vm.runInNewContext(source + "\nmoveBelt", { ...model });
+  const belt = { innerOrbit: 2.5, outerOrbit: 3.5 };
+  const planets = [{ relativeOrbit: 2 }, { relativeOrbit: 4 }];
+  const conflicts = b => model.orbitConflicts({ planets, asteroidBelts: [b] });
+  assert.equal(conflicts(belt).length, 0);
+  const crossing = move(belt, null, 1);
+  assert.equal(conflicts(crossing)[0].overlap, true);
+  assert.equal(conflicts(move(belt, null, 1.6))[0].overlap, false);
+  const beyond = move(crossing, null, 1);
+  assert.equal(conflicts(beyond).length, 0);
+  assert.deepEqual({ ...beyond }, { innerOrbit: 4.5, outerOrbit: 5.5 });
+  assert.equal(conflicts(move(belt, "outer", 0.5))[0].overlap, true);
+  assert.equal(conflicts(move(belt, "inner", -0.5))[0].overlap, true);
+  assert.equal(move(belt, "outer", -50).outerOrbit, 2.5 * 1.05);
+  assert.equal(move(belt, "inner", 50).innerOrbit, 3.5 / 1.05);
+  assert.equal(move(belt, "inner", -50).innerOrbit, model.orbitLimits.min);
+  assert.equal(move(belt, "outer", 2000).outerOrbit, model.orbitLimits.max);
+});
+
+test("行星穿带、环带互相覆盖及临界安全间隔", () => {
+  const { orbitConflicts } = require("../star-system");
+  const belt = { innerOrbit: 2, outerOrbit: 4 };
+  const check = relativeOrbit => orbitConflicts({ planets: [{ relativeOrbit }], asteroidBelts: [belt] });
+  for (const distance of [2, 3, 4]) assert.equal(check(distance)[0].overlap, true);
+  for (const distance of [2 / 1.05, 4 * 1.05]) assert.equal(check(distance).length, 0);
+  const other = { innerOrbit: 1, outerOrbit: 5 };
+  assert.equal(orbitConflicts({ planets: [], asteroidBelts: [other, belt] })[0].overlap, true);
+});
+
+test("满载星系的 32 颗行星和 8 条环带可独立选择，碎石按六条路径合并", () => {
+  const { drawSystemOrbits, drawBodyThumbnail, drawBodyPortrait } = setup();
+  const { system } = buildGalaxy("AT-01", 3).stars[1];
+  while (system.asteroidBelts.length < 8) system.addBelt();
+  assert.throws(() => system.addBelt(), /8/);
+  while (system.planets.length < 32) system.addPlanet();
+  const profile = AtlasProfile.generateSystemProfile(system);
+  const points = drawSystemOrbits(element("svg"), profile, profile.bodies);
+  assert.equal(points.length, 41);
+  points.forEach(({ marker }, i) => {
+    assert.equal(marker.attrs["data-index"], String(i));
+    const body = profile.bodies[i];
+    if (i > 1) assert.ok(body.orbit.distance > profile.bodies[i - 1].orbit.distance);
+    if (body.kind !== "belt") return;
+    assert.equal(find(marker, "path").length, 6);
+    const card = element("button"), portrait = element("svg");
+    drawBodyThumbnail(card, body, i);
+    drawBodyPortrait(portrait, body, true);
+    assert.equal(find(card, "path").length, 6);
+    assert.equal(find(portrait, "path").length, 6);
+  });
+});
+
 test("轨道图、缩略图与头像绘制保留天体顺序和选择目标", () => {
   const { drawSystemOrbits, drawBodyThumbnail, drawBodyPortrait } = setup();
   const profile = AtlasProfile.generateSystemProfile(buildGalaxy("AT-01", 80).stars[0].system);

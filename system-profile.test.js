@@ -1,8 +1,56 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildGalaxy } = require("./galaxy-generator");
-const { StarSystem, SystemNode, orderPlanets } = require("./star-system");
+const { StarSystem, SystemNode, orderPlanets, orbitGaps, fitsGap } = require("./star-system");
 const { generateSystemProfile, featureNotes } = require("./system-profile");
+
+test("小行星带在较宽间隙内稳定生成，不改变已有行星档案", () => {
+  const { stars } = buildGalaxy("AT-01", 80);
+  assert.equal(stars.filter(s => s.system.asteroidBelts.length).length, 27);
+  for (const { system } of stars) {
+    assert.ok(system.asteroidBelts.length <= 1);
+    if (!system.asteroidBelts.length) continue;
+    const [belt] = system.asteroidBelts;
+    const gap = orbitGaps(system, "belt", belt.id).find(g => fitsGap(g, belt.innerOrbit, belt.outerOrbit));
+    assert.ok(gap.right.start / gap.left.end >= 1.8);
+    assert.ok(belt.density >= 20 && belt.density <= 90);
+    const profile = generateSystemProfile(system);
+    assert.deepEqual(profile.planets, generateSystemProfile(new StarSystem({ ...system, asteroidBelts: [] })).planets);
+    assert.deepEqual(profile, generateSystemProfile(new StarSystem(JSON.parse(JSON.stringify(system)))));
+    assert.equal(profile.bodies.filter(b => b.id === 1).length, 2);
+  }
+});
+
+test("纯环带星系、资源变化、改名与光谱缩放", () => {
+  const system = StarSystem.create("AT-01", 3, "云河");
+  system.planets = [];
+  system.asteroidBelts = [];
+  const belt = system.addBelt();
+  const profile = () => generateSystemProfile(system).asteroidBelts[0];
+  assert.equal((belt.innerOrbit + belt.outerOrbit) / 2, 2.5);
+  const first = profile();
+  assert.equal(first.habitability, undefined);
+  assert.equal(Object.keys(first.resources).length, 4);
+  belt.name = "碎星";
+  system.primaryStar.spectralType = "M";
+  const red = profile();
+  system.primaryStar.spectralType = "A";
+  const white = profile();
+  assert.deepEqual(white.resources, first.resources);
+  assert.deepEqual(white.textureSeed, first.textureSeed);
+  assert.ok(white.orbit.inner > red.orbit.inner && white.orbit.outer > red.orbit.outer);
+  belt.composition = "metallic";
+  belt.density = 1;
+  const low = profile();
+  belt.density = 100;
+  assert.ok(profile().resources["金属矿物"] > low.resources["金属矿物"]);
+  belt.composition = "icy";
+  assert.ok(profile().resources["水资源"] > profile().resources["金属矿物"]);
+  belt.innerOrbit = 0.01;
+  belt.outerOrbit = 1000;
+  assert.throws(() => system.addPlanet(), /空间/);
+  assert.throws(() => system.addBelt(), /空间/);
+});
 
 test("光谱型覆盖缩放轨道，恢复自动后档案一致", () => {
   const system = StarSystem.create("AT-01", 2, "星桥");

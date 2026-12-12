@@ -1,4 +1,4 @@
-const AtlasProfile = (({ systemRandom, orbitNumber }) => {
+const AtlasProfile = (({ systemRandom, orbitNumber, beltTypes, orbitGaps, fitsGap }) => {
   // 光谱、名称、颜色、温度、质量和半径区间，按生成概率累加。
   const spectra = [
     [0.35, "M", "红矮星", "#ff8059", 2400, 3700, 0.1, 0.6, 0.14, 0.62],
@@ -51,7 +51,7 @@ const AtlasProfile = (({ systemRandom, orbitNumber }) => {
     const luminosity = radius ** 2 * (temperature / 5772) ** 4;
     const age = 0.5 + random() * Math.min(120, 90 * mass / luminosity);
     const activity = age < 5 || random() < 0.19 ? "高" : random() < 0.5 ? "中" : "低";
-    return { ...primaryStar, spectralType, label, color, temperature, mass, radius, luminosity, age, activity,
+    return { ...primaryStar, kind: "star", spectralType, label, color, temperature, mass, radius, luminosity, age, activity,
       zone: [0.95, 1.67].map(x => x * Math.sqrt(luminosity)) };
   }
 
@@ -117,17 +117,52 @@ const AtlasProfile = (({ systemRandom, orbitNumber }) => {
     return { ...planet, label, giant, physical, orbit, environment, habitability, resources, features, appearance, description };
   }
 
+  const materials = {
+    rocky: [[70, 45, 15, 10], "硅酸盐岩块和撞击碎屑占主导。"],
+    metallic: [[95, 80, 5, 5], "高反照率碎片中富含铁镍及稀有金属。"],
+    icy: [[20, 15, 95, 85], "水冰与冻结的挥发物覆盖着岩石核心。"],
+    mixed: [[60, 45, 55, 40], "岩块、金属碎片和冰质天体混杂分布。"],
+  };
+
+  function generateBeltProfile(belt, system, star, index) {
+    const { innerOrbit, outerOrbit, composition, density, id } = belt;
+    const scale = Math.sqrt(star.luminosity);
+    const center = (innerOrbit + outerOrbit) / 2;
+    const width = outerOrbit - innerOrbit;
+    const factor = (0.5 + density / 100) * Math.max(0.75, Math.min(1.25, Math.sqrt(width / center / 0.3)));
+    const [base, description] = materials[composition];
+    const resources = {};
+    ["金属矿物", "稀有元素", "水资源", "挥发物"].forEach((key, i) => {
+      const roll = systemRandom(system.generationSeed, "belt:" + id + ":resource:" + i)();
+      resources[key] = clamp(base[i] * factor * (0.85 + roll * 0.3));
+    });
+    const letter = String.fromCharCode(65 + index);
+    const caption = "小行星带 " + letter;
+    const gap = orbitGaps(system, "belt", id).find(g => fitsGap(g, innerOrbit, outerOrbit));
+    const zone = outerOrbit < 0.95 ? "宜居带内侧" : innerOrbit > 1.67 ? "宜居带外侧"
+      : innerOrbit >= 0.95 && outerOrbit <= 1.67 ? "宜居带中" : "与宜居带相交";
+    const periods = [innerOrbit, outerOrbit].map(r => 365.25 * Math.sqrt((r * scale) ** 3 / star.mass));
+    return { ...belt, kind: "belt", letter, caption: belt.name || caption, name: belt.name || system.name + " " + caption,
+      label: beltTypes[composition] + "小行星带", resources, description, zone, gap: gap?.label ?? "轨道冲突",
+      orbit: { inner: innerOrbit * scale, outer: outerOrbit * scale, distance: center * scale, periods },
+      textureSeed: { first: systemRandom(system.generationSeed, "belt:art:" + id)(), second: id } };
+  }
+
   function generateSystemProfile(system) {
     const { generationSeed, primaryStar, planets, name } = system;
     const star = generateStarProfile(generationSeed, primaryStar);
-    return { name, star, planets: planets.map((planet, i) => ({
+    const asteroidBelts = system.asteroidBelts.map((belt, i) => generateBeltProfile(belt, system, star, i));
+    const profiles = planets.map((planet, i) => ({
       ...generatePlanetProfile(planet, star, generationSeed, planet.relativeOrbit),
+      kind: "planet",
       name: planet.name || name + " " + orbitNumber(i + 1),
       caption: planet.name || orbitNumber(i + 1),
-    })) };
+    }));
+    const bodies = [...profiles, ...asteroidBelts].sort((a, b) => a.orbit.distance - b.orbit.distance);
+    return { name, star, planets: profiles, asteroidBelts, bodies: [star, ...bodies] };
   }
   return { generateSystemProfile, generateStarProfile, generatePlanetProfile, calculateHabitability, featureNotes,
-    typeLabel: type => types[type][0], spectra };
-})(typeof module !== "undefined" ? require("./star-system") : { systemRandom, orbitNumber });
+    typeLabel: type => types[type][0], spectra, generateBeltProfile };
+})(typeof module !== "undefined" ? require("./star-system") : { systemRandom, orbitNumber, beltTypes, orbitGaps, fitsGap });
 
 if (typeof module !== "undefined") module.exports = AtlasProfile;

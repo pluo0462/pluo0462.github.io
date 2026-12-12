@@ -32,12 +32,15 @@
           <div class="bar">
             <small>轨道示意图</small>
             <button id="addPlanet" hidden>＋ 添加行星</button>
+            <button id="addBelt" hidden>＋ 添加小行星带</button>
+            <label><input id="belts" type="checkbox" checked />小行星带</label>
             <label><input id="zone" type="checkbox" checked />宜居带</label>
             <label><input id="tracks" type="checkbox" checked />轨道</label>
             <label><input id="names" type="checkbox" checked />名称</label>
           </div>
           <div class="sky">
-            <svg id="orbits" viewBox="-350 -235 700 470" role="group" aria-label="恒星和行星，按左右键切换"></svg>
+            <svg id="orbits" viewBox="-350 -235 700 470" role="group" aria-label="恒星、行星和小行星带，按左右键切换"></svg>
+            <div id="conflictHint" hidden></div>
           </div>
           <div class="legend"><span id="orbitHint">天体大小及距离未按真实比例绘制</span><span id="planetCount"></span></div>
         </section>
@@ -53,6 +56,16 @@
           </div>
           <p id="description"></p>
           <div id="bodyEditor" hidden>
+            <label id="gapField">所在间隙<select id="orbitGap"></select></label>
+            <div id="beltFields" hidden>
+              <label>环带名称<input id="beltName" /></label>
+              <label>物质组成<select id="composition"></select></label>
+              <label>分布密度<span class="density-control"><input id="beltDensity" type="range" min="1" max="100" /><output id="densityValue"></output></span></label>
+              <label>内边界（AU）<input id="innerOrbit" type="number" step="any" required /></label>
+              <label>外边界（AU）<input id="outerOrbit" type="number" step="any" required /></label>
+              <p id="beltWidth"></p>
+              <button id="removeBelt">删除小行星带</button>
+            </div>
             <div id="starFields">
               <label>恒星系名称<input id="starName" required /></label>
               <label>主星光谱型<select id="spectrum"><option value="">自动生成</option></select></label>

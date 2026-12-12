@@ -164,7 +164,8 @@ AtlasEditor.createInspector = function (editor) {
       const { system, position } = node(s.id);
       const { first, second } = system.generationSeed;
       fields = form(panel, position, s.id);
-      stats([["星系编号", s.id], ["行星数量", system.planets.length], ["生成种子", first + " · " + second]]);
+      stats([["星系编号", s.id], ["行星数量", system.planets.length], ["小行星带", system.asteroidBelts.length],
+        ["生成种子", first + " · " + second]]);
       const neighbors = galaxy.neighbors[s.id];
       element(panel, "b", "直连航线 · " + neighbors.length);
       const list = element(panel, "div", undefined, "neighbors");

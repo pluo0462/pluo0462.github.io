@@ -1,17 +1,22 @@
 Object.assign(Atlas, {
   async loadTemplates() {
     this.templates.set("overview", document.getElementById("overviewTemplate").content);
-    const paths = { planner: "planner.html", system: "system.html", planet: "planet.html", editor: "editor/index.html" };
+    const paths = { planner: "planner.html", system: "system.html?v=3", planet: "planet.html?v=3", editor: "editor/index.html" };
     await Promise.all(Object.entries(paths).map(async ([name, path]) => {
       const response = await fetch(path);
       if (!response.ok) throw new Error("无法加载 " + path);
       const html = new DOMParser().parseFromString(await response.text(), "text/html");
       this.templates.set(name, html.getElementById("view").content);
     }));
+    this.templates.set("belt", this.templates.get("planet"));
   },
 
   href(view, values = {}) {
     const params = new URLSearchParams(this.params);
+    if (values.star != null && String(values.star) !== params.get("star")) {
+      params.delete("planet");
+      params.delete("belt");
+    }
     for (const [key, value] of Object.entries(values)) {
       if (value == null) params.delete(key);
       else params.set(key, value);
@@ -30,7 +35,7 @@ Object.assign(Atlas, {
     history.replaceState({ index: this.index, epoch: this.epoch }, "", this.url);
     for (const link of document.querySelectorAll(".view-tabs a")) {
       link.href = this.href(link.dataset.view);
-      if (link.dataset.view === (this.view === "planet" ? "system" : this.view)) link.setAttribute("aria-current", "page");
+      if (link.dataset.view === (["planet", "belt"].includes(this.view) ? "system" : this.view)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
   },
@@ -45,12 +50,14 @@ Object.assign(Atlas, {
     for (const key of ["star", "start", "end", "origin"]) {
       if (params.has(key) && !this.doc.galaxy.byId.has(Number(params.get(key)))) params.delete(key);
     }
-    document.getElementById("systemStyles").media = ["system", "planet"].includes(view) ? "all" : "not all";
+    document.getElementById("systemStyles").media = ["system", "planet", "belt"].includes(view) ? "all" : "not all";
     document.getElementById("editorStyles").media = view === "editor" ? "all" : "not all";
     document.getElementById("outlet").replaceChildren(this.templates.get(view).cloneNode(true));
     this.update();
     document.title = document.querySelector(".view-tabs [aria-current]").textContent + " · 星域航图";
-    this.current = this.views[view](this, this.controller.signal);
+    const signal = this.controller.signal;
+    const mounted = this.views[view](this, signal);
+    if (!signal.aborted) this.current = mounted;
     this.status();
   },
 

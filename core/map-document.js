@@ -28,13 +28,14 @@ class MapDocument {
     for (const listener of this.listeners) listener(event);
   }
 
-  reset(metadata, generator, data, sourceVersion = 2) {
+  reset(metadata, generator, data, sourceVersion = 3) {
     this.sourceVersion = sourceVersion;
     this.galaxy = indexGalaxy(data);
     this.metadata = metadata;
     this.generator = generator;
     this.history = new MapHistory();
     this.planetCounters = new Map();
+    this.beltCounters = new Map();
     this.revision = this.exportedRevision = 0;
     this.notify("reset");
     return this;
@@ -70,7 +71,7 @@ class MapDocument {
   exportJSON() {
     const { width, height, nextId, stars, edges } = this.galaxy;
     return JSON.stringify({
-      format: "astral-atlas", version: 2, metadata: this.metadata, generator: this.generator,
+      format: "astral-atlas", version: 3, metadata: this.metadata, generator: this.generator,
       galaxy: { width, height, nextId, stars, edges: edges.map(({ a, b }) => ({ a, b })) },
     }, null, 2);
   }
@@ -86,6 +87,10 @@ class MapDocument {
   // 撤销后另开编辑分支时，旧档案链接不能指向另一颗行星。
   nextPlanetId(system) {
     return Math.max(system.nextPlanetId, this.planetCounters.get(system.id) ?? 0);
+  }
+
+  nextBeltId(system) {
+    return Math.max(system.nextBeltId, this.beltCounters.get(system.id) ?? 0);
   }
 
   execute(command, selection = null) {
@@ -123,6 +128,7 @@ class MapDocument {
       if (record.type === "updateSystem") {
         const { system } = record.after.node;
         this.planetCounters.set(system.id, this.nextPlanetId(system));
+        this.beltCounters.set(system.id, this.nextBeltId(system));
       }
     }
     this.history.commit(record, action);

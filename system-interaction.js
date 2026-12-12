@@ -8,6 +8,20 @@ function orbitFromPoint(x, y, projection, scale, original, { shiftKey, altKey })
   };
 }
 
+function moveBelt(body, edge, delta) {
+  const { innerOrbit, outerOrbit } = body;
+  if (edge === "inner") return {
+    innerOrbit: clampOrbit(innerOrbit + delta, orbitLimits.min, outerOrbit / clearance), outerOrbit,
+  };
+  if (edge === "outer") return {
+    innerOrbit, outerOrbit: clampOrbit(outerOrbit + delta, innerOrbit * clearance, orbitLimits.max),
+  };
+  const width = outerOrbit - innerOrbit;
+  const range = bandRange(orbitLimits, width);
+  const start = clampOrbit(innerOrbit + delta, range.min, range.max);
+  return { innerOrbit: start, outerOrbit: start + width };
+}
+
 function installOrbitDrag(chart, editor, signal) {
   let drag;
   function point(event) {
@@ -19,14 +33,16 @@ function installOrbitDrag(chart, editor, signal) {
     const index = Number(marker?.dataset.index);
     if (!editor.draft || !index || event.button !== 0 || drag || !editor.choose(index)) return;
     const profile = editor.profile;
-    const planet = profile.planets[index - 1];
+    const body = profile.bodies[index];
     const projection = orbitProjection(profile);
-    const r = projection.project(planet.orbit.distance);
+    const r = projection.project(body.orbit.distance);
     const start = point(event);
     drag = {
-      id: event.pointerId, marker, projection, planet, scale: Math.sqrt(profile.star.luminosity),
+      id: event.pointerId, marker, projection, body, scale: Math.sqrt(profile.star.luminosity),
+      edge: event.target.closest("[data-edge]")?.dataset.edge,
+      startRadius: Math.hypot(start.x, start.y / 0.64),
       orbit: chart.querySelector('ellipse[data-index="' + index + '"]'),
-      dx: start.x - r * Math.cos(planet.phase), dy: start.y - r * 0.64 * Math.sin(planet.phase),
+      dx: start.x - r * Math.cos(body.phase ?? 0), dy: start.y - r * 0.64 * Math.sin(body.phase ?? 0),
       x: event.clientX, y: event.clientY,
     };
     chart.setPointerCapture(event.pointerId);
@@ -37,9 +53,19 @@ function installOrbitDrag(chart, editor, signal) {
     if (event.pointerId !== drag?.id) return;
     if (!drag.value && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 3) return;
     chart.classList.add("dragging");
-    const { projection, scale, planet, marker, orbit, dx, dy } = drag;
+    const { projection, scale, body, marker, orbit, dx, dy } = drag;
     const p = point(event);
-    const value = orbitFromPoint(p.x - dx, p.y - dy, projection, scale, planet, event);
+    if (body.kind === "belt") {
+      const radius = clampOrbit(Math.hypot(p.x, p.y / 0.64), 36, 332);
+      const delta = (projection.inverse(radius) - projection.inverse(drag.startRadius)) / scale;
+      const value = moveBelt(body, drag.edge, delta);
+      drag.value = value;
+      const inner = value.innerOrbit * scale, outer = value.outerOrbit * scale;
+      drawBeltMarker(marker, { ...body, orbit: { inner, outer } }, projection.project(inner), projection.project(outer));
+      editor.previewDrag(value);
+      return;
+    }
+    const value = orbitFromPoint(p.x - dx, p.y - dy, projection, scale, body, event);
     drag.value = value;
     const r = projection.project(value.relativeOrbit * scale);
     const x = r * Math.cos(value.phase), y = r * 0.64 * Math.sin(value.phase);

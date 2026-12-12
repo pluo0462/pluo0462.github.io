@@ -6,7 +6,7 @@
     const seed = query.get("seed");
     const count = Number(query.get("count"));
     const { view, params } = app.parse(location.hash);
-    for (const key of ["start", "end", "origin", "star", "planet", "hops", "mode"]) {
+    for (const key of ["start", "end", "origin", "star", "planet", "belt", "hops", "mode"]) {
       if (query.has(key) && !params.has(key)) params.set(key, query.get(key));
     }
     let initial, warning;

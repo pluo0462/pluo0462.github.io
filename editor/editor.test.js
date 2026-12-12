@@ -68,7 +68,7 @@ test("删空、重新添加、撤销分支不复用编号", async () => {
   assert.equal(f.history.peek("redo"), undefined);
 });
 
-test("恒星系草稿一次提交、撤销和重做，V2 导出保留属性与设施", () => {
+test("恒星系草稿一次提交、撤销和重做，V3 导出保留属性与设施", () => {
   const { doc } = fixture(8);
   const node = doc.galaxy.byId.get(0);
   node.system.sites.push({ name: "基地" });
@@ -89,7 +89,7 @@ test("恒星系草稿一次提交、撤销和重做，V2 导出保留属性与�
   added.name = "草稿改动";
   assert.equal(doc.exportJSON(), saved);
   const file = JSON.parse(saved);
-  assert.equal(file.version, 2);
+  assert.equal(file.version, 3);
   assert.equal(file.galaxy.stars[0].system.sites[0].name, "基地");
   assert.equal(file.galaxy.stars[0].system.planets.at(-1).name, "新伊甸");
   assert.deepEqual(file.galaxy.edges, JSON.parse(original).galaxy.edges);
@@ -108,10 +108,16 @@ test("V1 用原种子恢复距离，保留超出新增上限的旧行星并可�
   const file = JSON.parse(doc.exportJSON());
   file.version = 1;
   for (const { system } of file.galaxy.stars) {
+    delete system.nextBeltId;
+    delete system.asteroidBelts;
     delete system.nextPlanetId;
     for (const planet of system.planets) delete planet.relativeOrbit;
   }
-  assert.equal(new MapDocument().importJSON(file).exportJSON(), doc.exportJSON());
+  const migrated = new MapDocument().importJSON(file);
+  for (const node of migrated.galaxy.stars) {
+    assert.equal(JSON.stringify(node.system.planets), JSON.stringify(doc.galaxy.byId.get(node.id).system.planets));
+    assert.equal(node.system.asteroidBelts.length, 0);
+  }
   const { planets } = file.galaxy.stars[0].system;
   while (planets.length < 33) planets.push({ ...planets[0], id: planets.length + 1, orbitOrder: planets.length + 1 });
   const legacy = new MapDocument().importJSON(file);
@@ -133,10 +139,90 @@ test("V2 校验光谱型、轨道、名称和行星编号", () => {
     s => s.nextPlanetId = 1,
   ]) {
     const file = JSON.parse(json);
+    file.version = 2;
     corrupt(file.galaxy.stars[0].system);
     assert.throws(() => doc.importJSON(file));
     assert.equal(doc.exportJSON(), json);
   }
+});
+
+test("V2 导入保留自定义属性，不给旧星系补充小行星带", () => {
+  const file = JSON.parse(fixture(3).doc.exportJSON());
+  file.version = 2;
+  for (const { system } of file.galaxy.stars) {
+    delete system.asteroidBelts;
+    delete system.nextBeltId;
+  }
+  const original = file.galaxy.stars[1].system;
+  original.primaryStar.spectralType = "A";
+  original.planets[0].name = "晨星";
+  const doc = new MapDocument().importJSON(file);
+  const saved = JSON.parse(doc.exportJSON());
+  assert.equal(saved.version, 3);
+  assert.deepEqual(saved.galaxy.stars[1].system, { ...original, asteroidBelts: [], nextBeltId: 1 });
+});
+
+test("小行星带独立编号、整套撤销和重做，删除后读档不重新生成", () => {
+  const { doc } = fixture(3);
+  const original = doc.exportJSON();
+  const draft = SystemNode.fromRecord(JSON.parse(original).galaxy.stars[1]).system;
+  assert.equal(draft.asteroidBelts.length, 1);
+  const apply = () => doc.execute({ type: "updateSystem", system: draft, id: 1 });
+  const added = draft.addBelt();
+  added.name = "塞壬矿带";
+  added.composition = "metallic";
+  added.density = 100;
+  apply();
+  const saved = doc.exportJSON();
+  assert.equal(new MapDocument().importJSON(JSON.parse(saved)).exportJSON(), saved);
+  assert.equal(doc.galaxy.stars[1].system.asteroidBelts.length, 2);
+  doc.undo();
+  assert.equal(doc.exportJSON(), original);
+  assert.ok(doc.nextBeltId(doc.galaxy.stars[1].system) > added.id);
+  doc.redo();
+  assert.equal(doc.exportJSON(), saved);
+  draft.asteroidBelts.length = 0;
+  apply();
+  const restored = new MapDocument().importJSON(JSON.parse(doc.exportJSON())).galaxy.stars[1].system;
+  assert.equal(restored.asteroidBelts.length, 0);
+  assert.equal(restored.addBelt().id, added.id + 1);
+});
+
+test("V3 导入与编辑均拒绝环带相交、间距不足和无效属性", () => {
+  const { doc } = fixture(3);
+  const original = doc.exportJSON();
+  for (const corrupt of [
+    b => b.density = 0, b => b.density = 101, b => b.composition = "mist",
+    b => b.innerOrbit = -1, b => b.outerOrbit = Infinity, b => b.outerOrbit = b.innerOrbit * 1.04,
+    (b, s) => b.innerOrbit = s.planets[2].relativeOrbit * 1.04,
+    (b, s) => b.outerOrbit = s.planets[3].relativeOrbit,
+    (b, s) => s.nextBeltId = b.id,
+    (b, s) => s.asteroidBelts.push({ ...b, id: s.nextBeltId++ }),
+    (b, s) => s.asteroidBelts.push({ ...b, id: s.nextBeltId++, innerOrbit: b.outerOrbit * 1.01, outerOrbit: b.outerOrbit * 1.1 }),
+  ]) {
+    const file = JSON.parse(original);
+    const system = file.galaxy.stars[1].system;
+    corrupt(system.asteroidBelts[0], system);
+    assert.throws(() => doc.importJSON(file));
+    assert.throws(() => doc.execute({ type: "updateSystem", system, id: 1 }));
+    assert.equal(doc.exportJSON(), original);
+  }
+});
+
+test("路由复用档案模板，切换恒星系时不沿用旧的天体编号", async () => {
+  const source = ["map-state", "router"].map(f => readFileSync(join(__dirname, "../core/" + f + ".js"), "utf8"));
+  const document = { getElementById: id => ({ content: { id } }) };
+  const app = vm.runInNewContext(source.join("\n") + "\nAtlas", {
+    URLSearchParams, document, fetch: async () => ({ ok: true, text: async () => "" }),
+    DOMParser: class { parseFromString() { return document; } },
+  });
+  await app.loadTemplates();
+  assert.equal(app.templates.get("belt"), app.templates.get("planet"));
+  const route = app.parse("#belt?star=1&belt=2");
+  assert.equal(route.view, "belt");
+  app.params = route.params;
+  assert.equal(app.href("system"), "#system?star=1&belt=2");
+  assert.equal(app.href("system", { star: 2 }), "#system?star=2");
 });
 
 test("无向边校验、断开恢复、最短航线", async () => {

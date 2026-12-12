@@ -1,4 +1,4 @@
-Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
+Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app, signal) {
   const $ = id => document.getElementById(id);
   const chart = $("orbits");
   const archive = !chart;
@@ -14,8 +14,12 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
     return node;
   }
 
-  function link(page, planet) {
-    return app.href(page, { planet: planet?.id });
+  function bodyParams(body) {
+    return { planet: body?.kind === "planet" ? body.id : null, belt: body?.kind === "belt" ? body.id : null };
+  }
+
+  function link(page, body) {
+    return app.href(page === "planet" && body?.kind === "belt" ? "belt" : page, bodyParams(body));
   }
 
   function showSystem(node, requested) {
@@ -26,8 +30,8 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
 
   function render(system, requested) {
     profile = AtlasProfile.generateSystemProfile(system);
-    bodies = [profile.star, ...profile.planets];
-    const index = Math.max(0, bodies.findIndex(body => body.id === requested));
+    bodies = profile.bodies;
+    const index = Math.max(0, bodies.findIndex(body => body.kind === requested?.kind && body.id === requested?.id));
     if (archive && !index) {
       app.show("system", app.parse(link("system")).params);
       return;
@@ -35,9 +39,10 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
     if (chart) {
       $("systemSelect").value = system.id;
       $("systemName").textContent = profile.name + "恒星系";
+      const counts = profile.planets.length + " 颗行星 · " + profile.asteroidBelts.length + " 条小行星带";
       $("summary").textContent = profile.star.spectralType + " 型" + profile.star.label + " · " +
-        profile.planets.length + " 颗行星 · " + candidates() + " 颗宜居候选";
-      $("planetCount").textContent = profile.planets.length + " 颗行星";
+        counts + " · " + candidates() + " 颗宜居候选";
+      $("planetCount").textContent = counts;
       drawSystem();
     }
     selectBody(index);
@@ -77,10 +82,12 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
     selected = index;
     const body = bodies[index];
     const planet = index ? body : null;
+    const belt = body.kind === "belt";
     document.title = (planet ? planet.name : profile.name + "恒星系") + " · 星域航图";
     if (archive) {
       $("systemName").textContent = planet.name;
-      $("summary").textContent = profile.name + "恒星系 · 第 " + planet.orbitOrder + " 轨道";
+      $("archiveTitle").textContent = belt ? "ASTEROID BELT ARCHIVE" : "PLANETARY ARCHIVE";
+      $("summary").textContent = profile.name + "恒星系 · " + (belt ? body.gap : "第 " + planet.orbitOrder + " 轨道");
       $("returnLink").href = link("system", planet);
       $("returnLink").textContent = "← 返回" + profile.name + "恒星系";
       for (const [id, next] of [["prev", bodies[index - 1]], ["next", bodies[index + 1]]]) {
@@ -88,19 +95,22 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
         else $(id).setAttribute("aria-disabled", "true");
       }
     } else {
-      if (!editor.draft) app.update({ planet: planet?.id });
+      if (!editor.draft) app.update(bodyParams(body));
       document.querySelectorAll("[data-index]").forEach(node => {
         const current = Number(node.dataset.index) === index;
         node.classList.toggle("selected", current);
         if (node.tagName !== "ellipse") node.setAttribute("aria-pressed", current);
       });
       const card = $("cards").children[index];
+      const marker = chart.querySelector(".body.selected");
+      if (marker && marker !== document.activeElement && marker.nextSibling) marker.parentNode.append(marker);
       $("cards").scrollLeft = card.offsetLeft - ($("cards").clientWidth - card.offsetWidth) / 2;
       $("details").hidden = !planet || Boolean(editor.draft);
       $("details").href = link("planet", planet);
     }
     drawBodyPortrait($("portrait"), body, Boolean(planet));
-    $("category").textContent = planet ? "PLANET  /  " + String(index).padStart(2, "0") : "PRIMARY STAR";
+    $("category").textContent = belt ? "ASTEROID BELT  /  " + body.letter
+      : planet ? "PLANET  /  " + String(body.orbitOrder).padStart(2, "0") : "PRIMARY STAR";
     $("bodyName").textContent = planet ? body.name : profile.name;
     $("kind").textContent = planet ? body.label : body.spectralType + " 型" + body.label;
     $("description").textContent = archive ? body.description : "";
@@ -111,12 +121,13 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       if (h) {
         $("rating").dataset.level = h.level;
         meter($("rating"), "宜居度 · " + h.label, h.value, "%");
-      } else $("rating").textContent = "宜居度 · 不适用";
-      labels.slice(0, archive ? 5 : 3).forEach((name, i) => {
+      } else if (!belt) $("rating").textContent = "宜居度 · 不适用";
+      const tabs = belt ? ["概况", "分布", "资源"] : labels.slice(0, archive ? 5 : 3);
+      tabs.forEach((name, i) => {
         element("button", name, $("tabs")).onclick = () => showFacts(body, i);
       });
     }
-    showFacts(body, 0);
+    showFacts(body, belt && editor?.draft ? 2 : 0);
     editor?.sync();
   }
 
@@ -150,8 +161,27 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
         "年龄": body.age.toFixed(1) + " 亿年", "恒星活动": body.activity,
         "宜居带": body.zone.map(n => n.toFixed(3)).join(" – ") + " AU",
         "固态行星 / 巨行星": (profile.planets.length - giants) + " / " + giants,
+        "小行星带": profile.asteroidBelts.length + " 条",
         "宜居候选": candidates() + " 颗",
       });
+      return;
+    }
+    if (body.kind === "belt") {
+      const { inner, outer, distance, periods } = body.orbit;
+      const au = value => Number(value.toPrecision(6)) + " AU";
+      if (tab === 0) rows({
+        "组成": beltTypes[body.composition], "内边界": au(inner), "外边界": au(outer),
+        "带宽": au(outer - inner), "中心距离": au(distance),
+        "公转周期": periods.map(n => Number(n.toPrecision(5))).join(" – ") + " 天",
+      });
+      if (tab === 1) rows({
+        "分布密度": body.density + "%", "所在间隙": body.gap, "位置": body.zone, "组成说明": body.description,
+      });
+      if (tab === 2) {
+        const entries = Object.entries(body.resources);
+        element("p", "主要资源 · " + entries.reduce((a, b) => a[1] >= b[1] ? a : b)[0], facts);
+        for (const [key, amount] of entries) meter(facts, key, amount);
+      }
       return;
     }
     const { physical: p, orbit, environment: env, habitability } = body;
@@ -187,7 +217,17 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       get id() { return currentId; },
       get profile() { return profile; },
       get selected() { return selected; },
-      selectBody, render,
+      selectBody, render, showFacts,
+      updateBelt(body) {
+        const { project } = orbitProjection(profile);
+        const marker = chart.querySelector(".belt.selected");
+        drawBeltMarker(marker, body, project(body.orbit.inner), project(body.orbit.outer));
+        const icon = $("cards").children[selected].querySelector("svg");
+        icon.replaceChildren();
+        drawBeltPortrait(icon, body, false);
+        drawBodyPortrait($("portrait"), body, true);
+        showFacts(body, 2);
+      },
       reload(id, planet) {
         const next = app.doc.galaxy;
         const node = next.byId.get(id) ?? next.stars[0];
@@ -197,7 +237,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
         if (node) showSystem(node, node.id === id ? planet : null);
         else {
           currentId = profile = null;
-          app.update({ star: null, planet: null });
+          app.update({ star: null, planet: null, belt: null });
           $("systemName").textContent = "当前星域没有恒星系";
           $("summary").textContent = "";
         }
@@ -208,7 +248,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       select.value = currentId;
       app.guard(() => showSystem(app.doc.galaxy.byId.get(id)));
     };
-    for (const id of ["tracks", "zone", "names"])
+    for (const id of ["tracks", "zone", "names", "belts"])
       $(id).onchange = () => chart.classList.toggle("hide-" + id, !$(id).checked);
     chart.onclick = e => { if (!editor.draft && !e.target.closest(".body")) selectBody(0); };
   }
@@ -236,8 +276,9 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
     }
   }, { signal });
 
-  const requested = galaxy.byId.get(Number(params.get("star")));
-  const planet = requested && params.has("planet") ? Number(params.get("planet")) : null;
+  const requested = params.has("star") && galaxy.byId.get(Number(params.get("star")));
+  const kind = archive ? app.view : params.has("belt") ? "belt" : "planet";
+  const planet = requested && params.has(kind) ? { kind, id: Number(params.get(kind)) } : null;
   if (chart) {
     editor.reload(requested?.id, planet);
     return editor;

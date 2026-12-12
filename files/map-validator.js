@@ -1,4 +1,4 @@
-function validateSystemBodies(system, version = 2, prefix = "") {
+function validateSystemBodies(system, version = 3, prefix = "") {
   const { primaryStar, planets, nextPlanetId, generationSeed, name } = system;
   const integer = n => Number.isSafeInteger(n) && n >= 0;
   function check(ok, message) {
@@ -6,7 +6,7 @@ function validateSystemBodies(system, version = 2, prefix = "") {
   }
   check(typeof primaryStar?.hot === "boolean" && !Array.isArray(primaryStar), "恒星属性无效");
   const star = { hot: primaryStar.hot };
-  if (version === 2 && primaryStar.spectralType !== undefined) {
+  if (version >= 2 && primaryStar.spectralType !== undefined) {
     check(["M", "K", "G", "F", "A"].includes(primaryStar.spectralType), "光谱型无效");
     star.spectralType = primaryStar.spectralType;
   }
@@ -53,7 +53,32 @@ function validateSystemBodies(system, version = 2, prefix = "") {
       p.orbitOrder = i + 1;
     });
   }
-  return { primaryStar: star, planets: bodies, nextPlanetId: legacy ? undefined : nextPlanetId };
+  const result = { primaryStar: star, planets: bodies, nextPlanetId: legacy ? undefined : nextPlanetId,
+    asteroidBelts: [], nextBeltId: 1 };
+  if (version < 3) return result;
+  const { asteroidBelts, nextBeltId } = system;
+  check(Array.isArray(asteroidBelts) && asteroidBelts.length <= 8, "小行星带列表无效");
+  check(integer(nextBeltId) && nextBeltId > 0, "下一小行星带编号无效");
+  result.nextBeltId = nextBeltId;
+  const beltIds = new Set();
+  for (const belt of asteroidBelts) {
+    check(belt && typeof belt === "object" && !Array.isArray(belt), "小行星带记录无效");
+    const { id, innerOrbit, outerOrbit, density, composition } = belt;
+    check(integer(id) && id > 0 && id < nextBeltId && !beltIds.has(id), "小行星带编号无效");
+    beltIds.add(id);
+    check(typeof composition === "string" && Object.hasOwn(beltTypes, composition) &&
+      integer(density) && density >= 1 && density <= 100, "小行星带组成或密度无效");
+    check(Number.isFinite(innerOrbit) && Number.isFinite(outerOrbit) && innerOrbit >= orbitLimits.min &&
+      outerOrbit <= orbitLimits.max && outerOrbit >= innerOrbit * clearance * (1 - 1e-12), "小行星带边界无效，带宽至少为内半径的 5%");
+    check(!result.asteroidBelts.length || innerOrbit > result.asteroidBelts.at(-1).outerOrbit, "小行星带顺序或间距无效");
+    if (belt.name !== undefined) check(typeof belt.name === "string" && belt.name.trim(), "小行星带名称无效");
+    const label = belt.name?.trim() || name.trim() + " 小行星带 " + String.fromCharCode(65 + result.asteroidBelts.length);
+    check(!names.has(label), "天体名称重复：" + label);
+    names.add(label);
+    result.asteroidBelts.push(new AsteroidBelt({ ...belt, name: belt.name?.trim() }));
+  }
+  check(!orbitConflicts(result).length, "小行星带与相邻轨道须间隔至少 5%");
+  return result;
 }
 
 function validateMapFile(data) {
@@ -64,7 +89,7 @@ function validateMapFile(data) {
   const object = v => v && typeof v === "object" && !Array.isArray(v);
   const text = value => typeof value === "string" && value.trim().length > 0;
   check(data?.format === "astral-atlas", "文件格式错误，请选择 Astral Atlas 星图");
-  check([1, 2].includes(data.version), "不支持此存档版本，仅支持 V1 和 V2");
+  check([1, 2, 3].includes(data.version), "不支持此存档版本，仅支持 V1、V2 和 V3");
   const { metadata, generator, galaxy } = data;
   check(object(metadata) && text(metadata.name) && typeof metadata.description === "string", "地图属性无效");
   for (const date of [metadata.createdAt, metadata.updatedAt])

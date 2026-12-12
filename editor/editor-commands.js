@@ -61,6 +61,7 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
     if (fields.planets.length > Math.max(orbitLimits.count, node.system.planets.length))
       throw new Error("行星已达上限");
     if (fields.nextPlanetId < node.system.nextPlanetId) throw new Error("不能回退行星编号");
+    if (fields.nextBeltId < node.system.nextBeltId) throw new Error("不能回退小行星带编号");
     fields.primaryStar.hot = node.system.primaryStar.hot;
     const system = new StarSystem({ ...node.system, ...fields, name });
     if (JSON.stringify(system) === JSON.stringify(node.system)) return null;
