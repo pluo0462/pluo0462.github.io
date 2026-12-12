@@ -42,31 +42,8 @@
       </div>
       <section aria-label="星系与航线">
         <div class="bar"><b>航线分布</b><code id="count"></code>
-          <button id="editToggle" aria-expanded="false" aria-controls="editor">编辑星图</button>
+          <a class="map-link" id="editorLink" href="editor/index.html">编辑星图</a>
         </div>
-        <div id="editor" hidden>
-          <label>编辑操作
-            <select id="editTool">
-              <option value="addStar">添加恒星系</option>
-              <option value="removeStar">删除恒星系</option>
-              <option value="addRoute">添加航线</option>
-              <option value="removeRoute">删除航线</option>
-            </select>
-          </label>
-          <span id="editHint" role="status"></span>
-        </div>
-        <dialog id="addStarDialog" aria-labelledby="addStarTitle">
-          <h2 id="addStarTitle">添加恒星系</h2>
-          <form id="addStarForm">
-            <label for="newStarName">恒星系名称</label>
-            <input id="newStarName" required autocomplete="off" autofocus />
-            <p id="addStarError" role="alert"></p>
-            <div class="actions">
-              <button id="cancelStar" type="button">取消</button>
-              <button type="submit" class="primary">添加</button>
-            </div>
-          </form>
-        </dialog>
         <div class="sky">
           <svg id="overviewMap" role="group"
                aria-label="全部星系及其直连航线" aria-describedby="count">

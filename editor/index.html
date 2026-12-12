@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>编辑星图 · 星域航图</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="editor.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>编辑星图</h1>
+        <a class="map-link primary" id="overviewLink" href="../index.html">返回全图</a>
+      </div>
+      <section aria-label="星图编辑器">
+        <div class="bar">
+          <b id="sectorName"></b>
+          <code id="count"></code>
+        </div>
+        <div id="editor">
+          <label>编辑操作
+            <select id="editTool">
+              <option value="addStar">添加恒星系</option>
+              <option value="removeStar">删除恒星系</option>
+              <option value="addRoute">添加航线</option>
+              <option value="removeRoute">删除航线</option>
+            </select>
+          </label>
+          <span id="editHint" role="status"></span>
+        </div>
+        <dialog id="addStarDialog" aria-labelledby="addStarTitle">
+          <h2 id="addStarTitle">添加恒星系</h2>
+          <form id="addStarForm">
+            <label for="newStarName">恒星系名称</label>
+            <input id="newStarName" required autocomplete="off" autofocus />
+            <p id="addStarError" role="alert"></p>
+            <div class="actions">
+              <button id="cancelStar" type="button">取消</button>
+              <button type="submit" class="primary">添加</button>
+            </div>
+          </form>
+        </dialog>
+        <div class="sky">
+          <svg id="overviewMap" role="group"
+               aria-label="全部星系及其直连航线" aria-describedby="count">
+            <g id="world"></g>
+          </svg>
+          <div class="zoom">
+            <button id="plus" aria-label="放大">＋</button>
+            <button id="minus" aria-label="缩小">−</button>
+            <button id="fit" aria-label="查看全图">⛶</button>
+          </div>
+        </div>
+        <div class="legend"><span>✦　星系</span><span>━　直连航线</span></div>
+      </section>
+    </main>
+    <script src="../star-system.js"></script>
+    <script src="../galaxy-generator.js"></script>
+    <script src="../sector-store.js"></script>
+    <script src="../label-layout.js"></script>
+    <script src="../star-map.js"></script>
+    <script src="../map-viewport.js"></script>
+    <script src="editor.js"></script>
+  </body>
+</html>

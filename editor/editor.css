@@ -1,0 +1,38 @@
+#editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 19px 15px;
+  font-size: 14px;
+}
+#editHint {
+  color: var(--mint);
+}
+#addStarDialog {
+  width: min(22rem, 90vw);
+  color: var(--ink);
+  background: #111a1d;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+#addStarDialog::backdrop {
+  background: #080f16aa;
+}
+#addStarError:empty {
+  display: none;
+}
+#addStarError {
+  margin: 0;
+  color: #f2c78c;
+}
+.bar {
+  flex-wrap: wrap;
+}
+#sectorName {
+  overflow-wrap: anywhere;
+}
+.map-link[inert] {
+  opacity: 0.5;
+}
