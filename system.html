@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>恒星系视图 · Astral Atlas</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="system.css" />
   </head>
   <body>
     <header>
@@ -19,30 +20,48 @@
       <div class="heading">
         <div>
           <small>STELLAR SYSTEM</small>
-          <h1 id="systemName">恒星系视图</h1>
+          <h1 id="systemName"></h1>
+          <p id="summary"></p>
         </div>
+        <label>切换恒星系 <select id="systemSelect"></select></label>
       </div>
-      <section>
-        <div class="bar">
-          <label for="systemSelect">恒星系</label
-          ><select id="systemSelect"></select>
-        </div>
-        <div class="sky">
-          <svg
-            id="orbits"
-            viewBox="-340 -225 680 450"
-            role="img"
-            aria-label="恒星与行星轨道示意图"
-          ></svg>
-        </div>
-        <div class="legend">
-          <span>中心恒星</span><span id="planetCount"></span>
-        </div>
-      </section>
+      <div id="explorer" class="explorer">
+        <section class="atlas">
+          <div class="bar">
+            <small>轨道示意图</small>
+            <label><input id="zone" type="checkbox" checked />宜居带</label>
+            <label><input id="tracks" type="checkbox" checked />轨道</label>
+            <label><input id="names" type="checkbox" checked />名称</label>
+          </div>
+          <div class="sky">
+            <svg id="orbits" viewBox="-350 -235 700 470" role="group" aria-label="恒星和行星，按左右键切换"></svg>
+          </div>
+          <div class="legend"><span>天体大小及距离未按真实比例绘制</span><span id="planetCount"></span></div>
+        </section>
+        <div id="cards" aria-label="按轨道选择天体"></div>
+        <section class="profile">
+          <div class="identity">
+            <svg id="portrait" viewBox="-175 -140 350 280" aria-hidden="true"></svg>
+            <div aria-live="polite">
+              <small id="category"></small>
+              <h2 id="bodyName"></h2>
+              <div id="kind"></div>
+            </div>
+          </div>
+          <p id="description"></p>
+          <div id="rating"></div>
+          <div class="modes" id="tabs"></div>
+          <div id="facts"></div>
+          <a id="details" class="primary">查看完整档案 →</a>
+        </section>
+      </div>
+      <footer>数据为模拟估算值 · 轨道距离以天文单位（AU）表示</footer>
     </main>
     <script src="star-system.js"></script>
     <script src="galaxy-generator.js"></script>
     <script src="sector-store.js"></script>
+    <script src="system-profile.js"></script>
+    <script src="body-art.js"></script>
     <script src="system.js"></script>
   </body>
 </html>
