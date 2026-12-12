@@ -1,4 +1,4 @@
-Atlas.views.planner = function mount(app) {
+Atlas.views.planner = function mount(app, signal) {
   const el = (id) => document.getElementById(id);
   const map = el("map"),
     world = el("world");
@@ -12,7 +12,8 @@ Atlas.views.planner = function mount(app) {
   const setMapBounds = createMapViewport(map, (nextScale) => {
     scale = nextScale;
     if (layoutMapLabels && showMinorLabels !== (scale >= 1.7)) refreshLabels();
-  });
+  }, { signal, onViewChange: () => layoutMapLabels?.viewChanged() });
+  signal.addEventListener("abort", () => layoutMapLabels?.dispose(), { once: true });
 
   const query = app.params;
   function savedId(key) {
@@ -74,7 +75,7 @@ Atlas.views.planner = function mount(app) {
     layoutMapLabels = renderMap({
       active, distances, path,
       endpoints: rangeMode ? [origin] : [start, end],
-      origin: rangeMode ? origin : null,
+      origin: rangeMode ? origin : start,
     });
     updateSearch();
     el("from").value = byId.get(rangeMode ? origin : start)?.system.name ?? "";

@@ -13,6 +13,8 @@ AtlasEditor.createOverlay = function (editor) {
     return item;
   }
   function rebuild() {
+    layout?.dispose();
+    active.clear();
     nodes.clear();
     routes.clear();
     marked = [];
@@ -108,5 +110,6 @@ AtlasEditor.createOverlay = function (editor) {
     }
     el("scale").textContent = "缩放 " + Math.round(scale * 100) + "%";
   }
-  return { rebuild, select, clear, preview, drag, zoom };
+  return { rebuild, select, clear, preview, drag, zoom,
+    viewChanged: () => layout?.viewChanged(), dispose: () => layout?.dispose() };
 };

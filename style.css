@@ -245,7 +245,10 @@ section {
 .node:focus .core,
 .node:hover .core {
   stroke: white;
-  stroke-width: 3;
+  stroke-width: 1.5;
+}
+.node > :not(.star-hit) {
+  pointer-events: none;
 }
 .zoom {
   position: absolute;

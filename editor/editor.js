@@ -13,7 +13,9 @@ Atlas.views.editor = function mount(app, signal) {
   const inspector = editor.inspector = AtlasEditor.createInspector(editor);
   const map = el("overviewMap");
   const gestures = AtlasEditor.interaction(editor);
-  editor.viewport = createMapViewport(map, overlay.zoom, gestures);
+  editor.viewport = createMapViewport(map, overlay.zoom, {
+    ...gestures, signal, onViewChange: overlay.viewChanged,
+  });
 
   function hint(message) {
     const instructions = {
@@ -106,6 +108,6 @@ Atlas.views.editor = function mount(app, signal) {
     changed, guard: inspector.guard,
     get pending() { return Boolean(state.draft || inspector.adding); },
     get dragging() { return state.interaction?.kind === "drag"; },
-    unmount() { editor.viewport.cancel(); },
+    unmount() { editor.viewport.cancel(); overlay.dispose(); },
   };
 };

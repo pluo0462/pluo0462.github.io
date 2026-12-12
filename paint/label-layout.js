@@ -23,6 +23,18 @@ class UniformGrid {
     }
   }
 
+  // 星核只登记在一个网格中。超大地图优先遍历已占用的格子。
+  *points(left, top, right, bottom) {
+    const all = (right - left) * (bottom - top) / 1024 > this.cells.size;
+    const keys = all ? this.cells.keys() : this.keys(left, top, right, bottom);
+    for (const key of keys) {
+      for (const star of this.cells.get(key) ?? []) {
+        const { x, y } = star.position;
+        if (x >= left && x <= right && y >= top && y <= bottom) yield star;
+      }
+    }
+  }
+
   intersects(left, top, right, bottom, test) {
     for (const key of this.keys(left, top, right, bottom)) {
       if (this.cells.get(key)?.some(test)) return true;
@@ -31,8 +43,9 @@ class UniformGrid {
   }
 }
 
-function placeLabel(star, bounds, cores, occupied, active) {
-  const gap = 7;
+function placeLabel(star, bounds, cores, occupied, radiusOf) {
+  const gap = Math.max(7, radiusOf(star) + 3);
+  const margin = AtlasStarArt.maxMapRadius + 1;
   const right = star.position.x + gap;
   const left = star.position.x - gap - bounds.width;
   const above = star.position.y - gap - bounds.height;
@@ -53,14 +66,14 @@ function placeLabel(star, bounds, cores, occupied, active) {
     // 按最大星核半径加留白扩展查询，确保相邻格的星核也会参与检测。
     if (
       cores.intersects(
-        box.l - 5.5,
-        box.t - 5.5,
-        box.r + 5.5,
-        box.b + 5.5,
+        box.l - margin,
+        box.t - margin,
+        box.r + margin,
+        box.b + margin,
         (other) => {
           const dx = Math.max(box.l - other.position.x, 0, other.position.x - box.r);
           const dy = Math.max(box.t - other.position.y, 0, other.position.y - box.b);
-          const radius = active.has(other.id) ? 5.5 : 4;
+          const radius = radiusOf(other) + 1;
           return dx * dx + dy * dy <= radius * radius;
         },
       )

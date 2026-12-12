@@ -6,6 +6,12 @@ function createMapViewport(map, onZoom, options = {}) {
     const w = width / scale;
     const h = height / scale;
     map.setAttribute("viewBox", [cx - w / 2, cy - h / 2, w, h].join(" "));
+    options.onViewChange?.();
+  }
+  if (options.onViewChange) {
+    const observer = new ResizeObserver(options.onViewChange);
+    observer.observe(map);
+    options.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
   }
   function fit() {
     if (gesture?.drag) return;
@@ -17,7 +23,10 @@ function createMapViewport(map, onZoom, options = {}) {
   }
   function zoom(factor, anchor = { x: cx, y: cy }) {
     if (gesture?.drag) return;
-    const next = Math.min(8 * Math.max(1, width / 960, height / 610), Math.max(0.65, scale * factor));
+    // 窄屏也能把最小恒星放大到精细级，初始视野与桌面缩放范围保持不变。
+    const usualLimit = 8 * Math.max(1, width / 960, height / 610);
+    const detailLimit = 6.5 * Math.max(width / Math.max(1, map.clientWidth), height / Math.max(1, map.clientHeight));
+    const next = Math.min(Math.max(usualLimit, detailLimit), Math.max(0.65, scale * factor));
     cx = anchor.x + (cx - anchor.x) * scale / next;
     cy = anchor.y + (cy - anchor.y) * scale / next;
     scale = next;

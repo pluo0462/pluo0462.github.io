@@ -1,4 +1,4 @@
-Atlas.views.overview = function mount(app) {
+Atlas.views.overview = function mount(app, signal) {
   const { galaxy, generator } = app.doc;
   const { seed, baseCount } = generator;
   function systemHref(id) {
@@ -15,7 +15,8 @@ Atlas.views.overview = function mount(app) {
     const show = scale >= 1.7;
     if (show !== showMinorLabels) layoutLabels("", show);
     showMinorLabels = show;
-  });
+  }, { signal, onViewChange: layoutLabels.viewChanged });
+  signal.addEventListener("abort", layoutLabels.dispose, { once: true });
   setBounds(galaxy);
 
   const seedInput = document.getElementById("seed");

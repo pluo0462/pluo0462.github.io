@@ -111,7 +111,7 @@ button.danger:enabled:hover { background: #412829; border-color: var(--danger); 
 .route-base.connected { stroke: #66b6a2; stroke-width: 1.8; }
 .route-base.hover, .route-base.selected { stroke: var(--mint); stroke-width: 3; }
 .neighbor .core { stroke: #89cabf; stroke-width: 2; }
-.selected .core { fill: var(--mint); }
+.selected .core { stroke: var(--mint); stroke-width: 1.5; }
 .selected .search-ring { display: inline; stroke: var(--mint); stroke-width: 1.5; }
 .pending .search-ring { stroke: var(--warning); }
 .invalid .search-ring, #preview .invalid { stroke: var(--danger); }

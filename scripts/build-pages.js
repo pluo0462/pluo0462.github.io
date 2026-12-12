@@ -5,7 +5,7 @@ const MapIO = require("../files/map-io");
 
 function buildPages(root, output) {
   mkdirSync(output);
-  for (const folder of ["", "core", "editor", "files", "migration"]) {
+  for (const folder of ["", "core", "editor", "files", "migration", "paint"]) {
     if (folder) mkdirSync(join(output, folder));
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
       if (!entry.isFile() || !/\.(html|css|js)$/.test(entry.name) || entry.name.endsWith(".test.js")) continue;

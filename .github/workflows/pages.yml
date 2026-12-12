@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 24
       - name: 运行测试
-        run: node --test editor/editor.test.js
+        run: node --test editor/editor.test.js system-profile.test.js paint/star-art.test.js
       - name: 生成静态站点和存档索引
         run: node scripts/build-pages.js "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v5
