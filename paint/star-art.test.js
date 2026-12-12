@@ -4,8 +4,32 @@ const vm = require("node:vm");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { buildGalaxy } = require("../galaxy-generator");
-const { systemRandom, SystemNode } = require("../star-system");
+const { systemRandom, SystemNode, orbitLimits } = require("../star-system");
 const AtlasProfile = require("../system-profile");
+
+test("椭圆轨道坐标反算、按键锁定和边界", () => {
+  const source = ["system-map", "../system-interaction"]
+    .map(name => readFileSync(join(__dirname, name + ".js"), "utf8")).join("\n");
+  const { orbitProjection, orbitFromPoint } = vm.runInNewContext(
+    source + "\n({ orbitProjection, orbitFromPoint })", { orbitLimits });
+  const profile = AtlasProfile.generateSystemProfile(buildGalaxy("AT-01", 80).stars[0].system);
+  const scale = Math.sqrt(profile.star.luminosity);
+  const projection = orbitProjection(profile);
+  for (const planet of profile.planets) {
+    const r = projection.project(planet.orbit.distance);
+    const x = r * Math.cos(planet.phase), y = r * 0.64 * Math.sin(planet.phase);
+    const point = orbitFromPoint(x, y, projection, scale, planet, {});
+    assert.ok(Math.abs(point.relativeOrbit - planet.relativeOrbit) < 1e-9);
+    assert.ok(Math.abs(Math.cos(point.phase) - Math.cos(planet.phase)) < 1e-9);
+    assert.equal(orbitFromPoint(0, 0, projection, scale, planet, { shiftKey: true }).relativeOrbit, planet.relativeOrbit);
+    assert.equal(orbitFromPoint(0, 100, projection, scale, planet, { altKey: true }).phase, planet.phase);
+    assert.equal(orbitFromPoint(0, 100, projection, scale, planet, {}).phase, Math.PI / 2);
+  }
+  for (const planets of [[], profile.planets.slice(0, 1)]) {
+    const p = orbitProjection({ ...profile, planets });
+    assert.ok(Number.isFinite(p.inverse(82)));
+  }
+});
 
 function element(tag) {
   return {

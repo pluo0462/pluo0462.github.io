@@ -1,6 +1,7 @@
 // 所有用户输入都以纯文本显示。关闭或按 Esc 等同取消。
 function fileDialog(app, title, { fields = [], rows = [], message, choices, validate } = {}) {
   const dialog = document.getElementById("fileDialog");
+  if (dialog.open || dialog.onclose) return Promise.resolve(null);
   const make = (parent, tag, value) => {
     const node = document.createElement(tag);
     if (value !== undefined) node.textContent = value;

@@ -1,4 +1,4 @@
-const AtlasProfile = (({ systemRandom, relativeOrbits }) => {
+const AtlasProfile = (({ systemRandom, orbitNumber }) => {
   // 光谱、名称、颜色、温度、质量和半径区间，按生成概率累加。
   const spectra = [
     [0.35, "M", "红矮星", "#ff8059", 2400, 3700, 0.1, 0.6, 0.14, 0.62],
@@ -42,7 +42,8 @@ const AtlasProfile = (({ systemRandom, relativeOrbits }) => {
   function generateStarProfile(seed, primaryStar) {
     const random = systemRandom(seed, "star");
     const roll = random();
-    const [, spectralType, label, color, t0, t1, m0, m1, r0, r1] = spectra.find(row => roll < row[0]);
+    const [, spectralType, label, color, t0, t1, m0, m1, r0, r1] =
+      spectra.find(row => row[1] === primaryStar.spectralType) ?? spectra.find(row => roll < row[0]);
     const fraction = random();
     const temperature = Math.round(t0 + (t1 - t0) * fraction);
     const mass = m0 + (m1 - m0) * fraction;
@@ -119,13 +120,14 @@ const AtlasProfile = (({ systemRandom, relativeOrbits }) => {
   function generateSystemProfile(system) {
     const { generationSeed, primaryStar, planets, name } = system;
     const star = generateStarProfile(generationSeed, primaryStar);
-    const distances = relativeOrbits(generationSeed, planets.length);
     return { name, star, planets: planets.map((planet, i) => ({
-      ...generatePlanetProfile(planet, star, generationSeed, distances[i]),
-      name: name + " " + ["I", "II", "III", "IV", "V", "VI", "VII"][i],
+      ...generatePlanetProfile(planet, star, generationSeed, planet.relativeOrbit),
+      name: planet.name || name + " " + orbitNumber(i + 1),
+      caption: planet.name || orbitNumber(i + 1),
     })) };
   }
-  return { generateSystemProfile, generateStarProfile, generatePlanetProfile, calculateHabitability, featureNotes };
-})(typeof module !== "undefined" ? require("./star-system") : { systemRandom, relativeOrbits });
+  return { generateSystemProfile, generateStarProfile, generatePlanetProfile, calculateHabitability, featureNotes,
+    typeLabel: type => types[type][0], spectra };
+})(typeof module !== "undefined" ? require("./star-system") : { systemRandom, orbitNumber });
 
 if (typeof module !== "undefined") module.exports = AtlasProfile;

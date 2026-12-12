@@ -27,7 +27,9 @@ const Atlas = {
   },
 
   guard(action, exporting = false) {
-    if (this.busy || document.getElementById("fileDialog").open) return;
+    const dialog = document.getElementById("fileDialog");
+    // close 事件异步触发，等上一份表单清理完毕再打开下一份。
+    if (this.busy || dialog.open || dialog.onclose) return;
     if (this.current?.guard) this.current.guard(action, exporting);
     else action();
   },

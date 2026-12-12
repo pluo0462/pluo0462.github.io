@@ -53,9 +53,22 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
     record.label = "删除「" + node.system.name + "」";
     return record;
   }
-  const name = (command.name ?? node?.system.name ?? "").trim();
+  const name = (type === "updateSystem" ? command.system.name : command.name ?? node?.system.name ?? "").trim();
   if (!name) throw new Error("请输入恒星系名称");
   if (stars.some(s => s.id !== id && s.system.name === name)) throw new Error("该名称已被使用");
+  if (type === "updateSystem") {
+    const fields = validateSystemBodies(command.system);
+    if (fields.planets.length > Math.max(orbitLimits.count, node.system.planets.length))
+      throw new Error("行星已达上限");
+    if (fields.nextPlanetId < node.system.nextPlanetId) throw new Error("不能回退行星编号");
+    fields.primaryStar.hot = node.system.primaryStar.hot;
+    const system = new StarSystem({ ...node.system, ...fields, name });
+    if (JSON.stringify(system) === JSON.stringify(node.system)) return null;
+    after.node = new SystemNode(system, node.position);
+    after.selection = star(id);
+    record.label = "编辑恒星系「" + name + "」";
+    return record;
+  }
   const check = AtlasEditor.checkPosition(galaxy, position, id);
   if (check.error) throw new Error(check.error);
   if (type === "addStar") {

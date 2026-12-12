@@ -1,3 +1,61 @@
+function validateSystemBodies(system, version = 2, prefix = "") {
+  const { primaryStar, planets, nextPlanetId, generationSeed, name } = system;
+  const integer = n => Number.isSafeInteger(n) && n >= 0;
+  function check(ok, message) {
+    if (!ok) throw new Error(prefix + message);
+  }
+  check(typeof primaryStar?.hot === "boolean" && !Array.isArray(primaryStar), "恒星属性无效");
+  const star = { hot: primaryStar.hot };
+  if (version === 2 && primaryStar.spectralType !== undefined) {
+    check(["M", "K", "G", "F", "A"].includes(primaryStar.spectralType), "光谱型无效");
+    star.spectralType = primaryStar.spectralType;
+  }
+  check(Array.isArray(planets), "行星列表无效");
+  const ids = new Set(), orders = new Set(), names = new Set();
+  const legacy = version === 1;
+  if (!legacy) check(integer(nextPlanetId), "下一行星编号无效");
+  let previous = 0;
+  let oldDistances;
+  const bodies = planets.map((planet, i) => {
+    check(planet && typeof planet === "object" && !Array.isArray(planet), "行星记录无效");
+    const { id, orbitOrder, phase, sizeClass, type, relativeOrbit } = planet;
+    check(integer(id) && !ids.has(id) && integer(orbitOrder) && orbitOrder > 0 &&
+      !orders.has(orbitOrder) && Number.isFinite(phase) && integer(sizeClass) &&
+      sizeClass <= 4 && planetTypes.includes(type), "行星属性无效");
+    ids.add(id);
+    orders.add(orbitOrder);
+    const body = { id, orbitOrder, phase, sizeClass, type };
+    if (legacy) return body;
+    check(id < nextPlanetId, "下一行星编号必须大于已有编号");
+    // 早期存档没有行星数量限制，允许保留按同一种子生成的超远轨道。
+    if (relativeOrbit > orbitLimits.max && !oldDistances) {
+      const count = Math.ceil((Math.log(Number.MAX_VALUE) - Math.log(0.2)) / Math.log(1.5));
+      oldDistances = new Set(relativeOrbits(generationSeed, count));
+    }
+    check(orbitOrder === i + 1 && Number.isFinite(relativeOrbit) && relativeOrbit > previous &&
+      relativeOrbit >= orbitLimits.min && (relativeOrbit <= orbitLimits.max || oldDistances?.has(relativeOrbit)),
+      "轨道距离越界、重复或顺序错误");
+    previous = body.relativeOrbit = relativeOrbit;
+    if (planet.name !== undefined) {
+      check(typeof planet.name === "string" && planet.name.trim(), "行星名称无效");
+      body.name = planet.name.trim();
+    }
+    const label = body.name || name.trim() + " " + orbitNumber(i + 1);
+    check(!names.has(label), "行星名称重复：" + label);
+    names.add(label);
+    return body;
+  });
+  if (legacy) {
+    const distances = relativeOrbits(generationSeed, bodies.length);
+    bodies.forEach((p, i) => {
+      check(Number.isFinite(distances[i]) && Number.isSafeInteger(p.id + 1), "旧版行星数据超出可表示范围");
+      p.relativeOrbit = distances[i];
+      p.orbitOrder = i + 1;
+    });
+  }
+  return { primaryStar: star, planets: bodies, nextPlanetId: legacy ? undefined : nextPlanetId };
+}
+
 function validateMapFile(data) {
   function check(ok, message) {
     if (!ok) throw new Error(message);
@@ -6,7 +64,7 @@ function validateMapFile(data) {
   const object = v => v && typeof v === "object" && !Array.isArray(v);
   const text = value => typeof value === "string" && value.trim().length > 0;
   check(data?.format === "astral-atlas", "文件格式错误，请选择 Astral Atlas 星图");
-  check(data.version === 1, "不支持此存档版本，仅支持 V1");
+  check([1, 2].includes(data.version), "不支持此存档版本，仅支持 V1 和 V2");
   const { metadata, generator, galaxy } = data;
   check(object(metadata) && text(metadata.name) && typeof metadata.description === "string", "地图属性无效");
   for (const date of [metadata.createdAt, metadata.updatedAt])
@@ -23,7 +81,7 @@ function validateMapFile(data) {
   const stars = galaxy.stars.map((entry, i) => {
     const prefix = "第 " + (i + 1) + " 个星系";
     check(object(entry?.system) && object(entry.position), prefix + "缺少实体或位置");
-    const { id, name, generationSeed, generationVersion = 1, primaryStar, planets, sites } = entry.system;
+    const { id, name, generationSeed, generationVersion = 1, sites } = entry.system;
     const { x, y } = entry.position;
     check(integer(id) && !ids.has(id), prefix + "编号无效或重复");
     check(id < nextId, "下一编号必须大于所有星系编号");
@@ -34,24 +92,12 @@ function validateMapFile(data) {
       Number.isFinite(y) && y >= 0 && y <= height, prefix + "坐标越界");
     check(integer(generationSeed?.first) && integer(generationSeed?.second), prefix + "生成种子无效");
     check([1, 2].includes(generationVersion), prefix + "生成版本无效");
-    check(typeof primaryStar?.hot === "boolean", prefix + "恒星属性无效");
-    check(Array.isArray(planets) && Array.isArray(sites), prefix + "的行星或设施列表无效");
-    const planetIds = new Set(), orbits = new Set();
-    const bodies = planets.map(planet => {
-      check(object(planet), prefix + "的行星记录无效");
-      const { id, orbitOrder, phase, sizeClass, type } = planet;
-      check(integer(id) && !planetIds.has(id) && integer(orbitOrder) && orbitOrder > 0 &&
-        !orbits.has(orbitOrder) && Number.isFinite(phase) && integer(sizeClass) &&
-        sizeClass <= 4 && planetTypes.includes(type), prefix + "的行星属性无效");
-      planetIds.add(id);
-      orbits.add(orbitOrder);
-      return { id, orbitOrder, phase, sizeClass, type };
-    });
+    check(Array.isArray(sites), prefix + "的设施列表无效");
     // 设施尚无固定模型，仅作为 JSON 数据原样往返。
     return {
       system: {
         id, name: name.trim(), generationVersion, generationSeed: { first: generationSeed.first, second: generationSeed.second },
-        primaryStar: { hot: primaryStar.hot }, planets: bodies, sites: structuredClone(sites),
+        ...validateSystemBodies(entry.system, data.version, prefix), sites: structuredClone(sites),
       },
       position: { x, y },
     };
@@ -66,7 +112,7 @@ function validateMapFile(data) {
   });
   const { name, description, createdAt, updatedAt } = metadata;
   return {
-    format: "astral-atlas", version: 1, metadata: { name, description, createdAt, updatedAt },
+    format: "astral-atlas", version: data.version, metadata: { name, description, createdAt, updatedAt },
     generator: { type, seed, baseCount }, galaxy: { width, height, nextId, stars, edges },
   };
 }

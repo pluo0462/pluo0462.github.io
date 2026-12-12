@@ -1,8 +1,53 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { buildGalaxy } = require("./galaxy-generator");
-const { StarSystem, SystemNode } = require("./star-system");
+const { StarSystem, SystemNode, orderPlanets } = require("./star-system");
 const { generateSystemProfile, featureNotes } = require("./system-profile");
+
+test("光谱型覆盖缩放轨道，恢复自动后档案一致", () => {
+  const system = StarSystem.create("AT-01", 2, "星桥");
+  const original = generateSystemProfile(system);
+  system.primaryStar.spectralType = original.star.spectralType === "M" ? "A" : "M";
+  const changed = generateSystemProfile(system);
+  const ratio = Math.sqrt(changed.star.luminosity / original.star.luminosity);
+  assert.notEqual(ratio, 1);
+  changed.planets.forEach((planet, i) => {
+    const old = original.planets[i];
+    assert.ok(Math.abs(planet.orbit.distance / old.orbit.distance - ratio) < 1e-10);
+    assert.notEqual(planet.orbit.period, old.orbit.period);
+    assert.equal(planet.environment.temperature, old.environment.temperature);
+    assert.deepEqual(planet.appearance, old.appearance);
+  });
+  delete system.primaryStar.spectralType;
+  assert.deepEqual(generateSystemProfile(system), original);
+});
+
+test("删内轨、跨轨和删空不改变其他行星身份，支持 32 颗行星", () => {
+  const system = StarSystem.create("AT-01", 5, "星桥");
+  const last = system.planets.at(-1);
+  last.name = "新伊甸";
+  const before = generateSystemProfile(system).planets.at(-1);
+  system.planets.shift();
+  orderPlanets(system.planets);
+  assert.deepEqual(generateSystemProfile(system).planets.at(-1).orbit, before.orbit);
+  last.relativeOrbit = 0.01;
+  orderPlanets(system.planets);
+  const first = generateSystemProfile(system).planets[0];
+  assert.equal(first.id, last.id);
+  assert.equal(first.caption, "新伊甸");
+  assert.deepEqual(first.appearance, before.appearance);
+  system.planets.length = 0;
+  assert.equal(generateSystemProfile(system).planets.length, 0);
+  const added = system.addPlanet();
+  assert.ok(added.id > last.id);
+  assert.equal(added.relativeOrbit, 1.31);
+  while (system.planets.length < 32) system.addPlanet();
+  const planets = generateSystemProfile(system).planets;
+  assert.equal(planets[7].name, "星桥 VIII");
+  assert.equal(planets[31].caption, "XXXII");
+  assert.ok(planets.every((p, i) => p.relativeOrbit <= 1000 && (!i || p.relativeOrbit > planets[i - 1].relativeOrbit)));
+  assert.throws(() => system.addPlanet(), /32/);
+});
 
 test("重复生成和重新读取存档保持相同，生成档案不改动源数据", () => {
   const node = buildGalaxy("AT-01", 80).stars[0];

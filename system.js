@@ -4,7 +4,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
   const archive = !chart;
   const { params } = app;
   const galaxy = app.doc.galaxy;
-  let profile, bodies, selected;
+  let profile, bodies, selected, editor, currentId;
   const labels = ["概况", "环境", "资源", "宜居度", "特殊地貌"];
 
   function element(tag, text, parent) {
@@ -19,8 +19,13 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
   }
 
   function showSystem(node, requested) {
+    currentId = node.id;
     app.update({ star: node.id });
-    profile = AtlasProfile.generateSystemProfile(node.system);
+    render(node.system, requested);
+  }
+
+  function render(system, requested) {
+    profile = AtlasProfile.generateSystemProfile(system);
     bodies = [profile.star, ...profile.planets];
     const index = Math.max(0, bodies.findIndex(body => body.id === requested));
     if (archive && !index) {
@@ -28,7 +33,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       return;
     }
     if (chart) {
-      $("systemSelect").value = node.id;
+      $("systemSelect").value = system.id;
       $("systemName").textContent = profile.name + "恒星系";
       $("summary").textContent = profile.star.spectralType + " 型" + profile.star.label + " · " +
         profile.planets.length + " 颗行星 · " + candidates() + " 颗宜居候选";
@@ -53,7 +58,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       element("b", caption, card);
       element("span", body.label, card);
       for (const control of [card, marker]) {
-        control.onclick = () => selectBody(i);
+        control.onclick = () => editor.choose(i);
         if (orbit) {
           control.onmouseenter = () => orbit.classList.add("hover");
           control.onmouseleave = () => orbit.classList.remove("hover");
@@ -62,7 +67,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       marker.onkeydown = event => {
         if (["Enter", " "].includes(event.key)) {
           event.preventDefault();
-          selectBody(i);
+          editor.choose(i);
         }
       };
     });
@@ -83,7 +88,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
         else $(id).setAttribute("aria-disabled", "true");
       }
     } else {
-      app.update({ planet: planet?.id });
+      if (!editor.draft) app.update({ planet: planet?.id });
       document.querySelectorAll("[data-index]").forEach(node => {
         const current = Number(node.dataset.index) === index;
         node.classList.toggle("selected", current);
@@ -91,7 +96,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       });
       const card = $("cards").children[index];
       $("cards").scrollLeft = card.offsetLeft - ($("cards").clientWidth - card.offsetWidth) / 2;
-      $("details").hidden = !planet;
+      $("details").hidden = !planet || Boolean(editor.draft);
       $("details").href = link("planet", planet);
     }
     drawBodyPortrait($("portrait"), body, Boolean(planet));
@@ -112,6 +117,7 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
       });
     }
     showFacts(body, 0);
+    editor?.sync();
   }
 
   function meter(parent, title, value, suffix = "") {
@@ -177,19 +183,43 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
 
   if (chart) {
     const select = $("systemSelect");
-    for (const { system } of galaxy.stars) select.add(new Option(system.name, system.id));
-    select.onchange = () => showSystem(galaxy.byId.get(Number(select.value)));
+    editor = createSystemEditor(app, signal, {
+      get id() { return currentId; },
+      get profile() { return profile; },
+      get selected() { return selected; },
+      selectBody, render,
+      reload(id, planet) {
+        const next = app.doc.galaxy;
+        const node = next.byId.get(id) ?? next.stars[0];
+        select.replaceChildren(...next.stars.map(s => new Option(s.system.name, s.id)));
+        $("explorer").hidden = !node;
+        select.disabled = $("editSystem").disabled = !node;
+        if (node) showSystem(node, node.id === id ? planet : null);
+        else {
+          currentId = profile = null;
+          app.update({ star: null, planet: null });
+          $("systemName").textContent = "当前星域没有恒星系";
+          $("summary").textContent = "";
+        }
+      },
+    });
+    select.onchange = () => {
+      const id = Number(select.value);
+      select.value = currentId;
+      app.guard(() => showSystem(app.doc.galaxy.byId.get(id)));
+    };
     for (const id of ["tracks", "zone", "names"])
       $(id).onchange = () => chart.classList.toggle("hide-" + id, !$(id).checked);
-    chart.onclick = e => { if (!e.target.closest(".body")) selectBody(0); };
+    chart.onclick = e => { if (!editor.draft && !e.target.closest(".body")) selectBody(0); };
   }
 
   document.addEventListener("keydown", event => {
-    if (!profile || document.querySelector("dialog[open]") || event.altKey || event.ctrlKey || event.metaKey || event.target.matches("select,input")) return;
+    if (document.querySelector("dialog[open]") || editor?.key(event)) return;
+    if (!profile || event.altKey || event.ctrlKey || event.metaKey || event.target.matches("select,input")) return;
     if (event.key === "Escape") {
       if (archive) app.go(link("system"));
       else {
-        selectBody(0);
+        if (!editor.choose(0)) return;
         chart.querySelector(".body.selected").focus();
       }
     }
@@ -200,18 +230,22 @@ Atlas.views.system = Atlas.views.planet = function mount(app, signal) {
     if (archive) {
       if (next) app.go(link("planet", bodies[next]));
     } else {
-      selectBody(next);
+      if (!editor.choose(next)) return;
       if (event.target.closest("#cards")) $("cards").children[next].focus();
       else if (event.target.closest(".body")) chart.querySelector(".body.selected").focus();
     }
   }, { signal });
 
   const requested = galaxy.byId.get(Number(params.get("star")));
-  if (galaxy.stars.length) showSystem(requested ?? galaxy.stars[0], requested && params.has("planet") ? Number(params.get("planet")) : null);
+  const planet = requested && params.has("planet") ? Number(params.get("planet")) : null;
+  if (chart) {
+    editor.reload(requested?.id, planet);
+    return editor;
+  }
+  if (galaxy.stars.length) showSystem(requested ?? galaxy.stars[0], planet);
   else {
     $("systemName").textContent = "当前星域没有恒星系";
     $("explorer").hidden = true;
-    if (chart) $("systemSelect").disabled = true;
     if (archive) $("returnLink").href = link("system");
   }
 };

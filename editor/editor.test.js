@@ -68,6 +68,77 @@ test("删空、重新添加、撤销分支不复用编号", async () => {
   assert.equal(f.history.peek("redo"), undefined);
 });
 
+test("恒星系草稿一次提交、撤销和重做，V2 导出保留属性与设施", () => {
+  const { doc } = fixture(8);
+  const node = doc.galaxy.byId.get(0);
+  node.system.sites.push({ name: "基地" });
+  const original = doc.exportJSON();
+  const draft = SystemNode.fromRecord(JSON.parse(original).galaxy.stars[0]).system;
+  const apply = () => doc.execute({ type: "updateSystem", id: 0, system: draft });
+  assert.equal(apply(), null);
+  draft.name = "星桥";
+  draft.primaryStar.spectralType = "G";
+  const added = draft.addPlanet();
+  added.name = "新伊甸";
+  added.sizeClass = 4;
+  added.type = "ocean";
+  draft.sites.length = 0;
+  assert.equal(doc.exportJSON(), original);
+  apply();
+  const saved = doc.exportJSON();
+  added.name = "草稿改动";
+  assert.equal(doc.exportJSON(), saved);
+  const file = JSON.parse(saved);
+  assert.equal(file.version, 2);
+  assert.equal(file.galaxy.stars[0].system.sites[0].name, "基地");
+  assert.equal(file.galaxy.stars[0].system.planets.at(-1).name, "新伊甸");
+  assert.deepEqual(file.galaxy.edges, JSON.parse(original).galaxy.edges);
+  assert.deepEqual(file.galaxy.stars[0].position, JSON.parse(original).galaxy.stars[0].position);
+  assert.equal(new MapDocument().importJSON(file).exportJSON(), saved);
+  doc.undo();
+  assert.equal(doc.exportJSON(), original);
+  assert.ok(doc.nextPlanetId(node.system) > added.id);
+  assert.equal(doc.undo(), null);
+  doc.redo();
+  assert.equal(doc.exportJSON(), saved);
+});
+
+test("V1 用原种子恢复距离，保留超出新增上限的旧行星并可再次导入", () => {
+  const doc = fixture(2).doc;
+  const file = JSON.parse(doc.exportJSON());
+  file.version = 1;
+  for (const { system } of file.galaxy.stars) {
+    delete system.nextPlanetId;
+    for (const planet of system.planets) delete planet.relativeOrbit;
+  }
+  assert.equal(new MapDocument().importJSON(file).exportJSON(), doc.exportJSON());
+  const { planets } = file.galaxy.stars[0].system;
+  while (planets.length < 33) planets.push({ ...planets[0], id: planets.length + 1, orbitOrder: planets.length + 1 });
+  const legacy = new MapDocument().importJSON(file);
+  assert.equal(legacy.galaxy.stars[0].system.planets.length, 33);
+  assert.throws(() => legacy.galaxy.stars[0].system.addPlanet(), /32/);
+  const json = legacy.exportJSON();
+  assert.equal(new MapDocument().importJSON(JSON.parse(json)).exportJSON(), json);
+});
+
+test("V2 校验光谱型、轨道、名称和行星编号", () => {
+  const doc = fixture(3).doc;
+  const json = doc.exportJSON();
+  for (const corrupt of [
+    s => s.primaryStar.spectralType = "Z",
+    s => s.planets[1].relativeOrbit = s.planets[0].relativeOrbit,
+    s => s.planets[0].relativeOrbit = 0,
+    s => s.planets.at(-1).relativeOrbit = 1001,
+    s => s.planets[1].name = s.name + " I",
+    s => s.nextPlanetId = 1,
+  ]) {
+    const file = JSON.parse(json);
+    corrupt(file.galaxy.stars[0].system);
+    assert.throws(() => doc.importJSON(file));
+    assert.equal(doc.exportJSON(), json);
+  }
+});
+
 test("无向边校验、断开恢复、最短航线", async () => {
   const f = fixture(1);
   await f.run({ type: "addStar", name: "测试", position: { x: 0, y: 0 } });

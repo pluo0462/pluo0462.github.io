@@ -1,9 +1,16 @@
+function orbitProjection({ planets, star }) {
+  const first = planets[0]?.orbit.distance ?? Math.sqrt(star.luminosity);
+  const span = Math.log(Math.max(2, (planets.at(-1)?.orbit.distance ?? first) / first));
+  return {
+    project: distance => Math.max(0, Math.min(345, 82 + 212 * Math.log(distance / first) / span)),
+    inverse: radius => first * Math.exp((radius - 82) * span / 212),
+  };
+}
+
 function drawSystemOrbits(chart, profile, bodies) {
   chart.replaceChildren();
-  const { planets, star } = profile;
-  const first = planets[0]?.orbit.distance ?? 1;
-  const last = planets.length > 1 ? planets.at(-1).orbit.distance : first * 2;
-  const project = distance => Math.max(0, Math.min(345, 82 + 212 * Math.log(distance / first) / Math.log(last / first)));
+  const { star } = profile;
+  const { project } = orbitProjection(profile);
   const zone = addSvg(chart, "g", { class: "zone", transform: "scale(1 .64)" });
   const [inner, outer] = star.zone.map(project);
   addSvg(zone, "circle", { r: (inner + outer) / 2, fill: "none", stroke: "#4ae4ab", opacity: 0.115, "stroke-width": outer - inner });
@@ -26,8 +33,9 @@ function drawSystemOrbits(chart, profile, bodies) {
     renderBody(marker, body, radius, "orbit" + i);
     addSvg(marker, "circle", { class: "selection", r: radius + 6 });
     const label = addSvg(marker, "text", { y: y < 0 ? -radius - 12 : radius + 22, "text-anchor": "middle" });
-    label.textContent = i ? body.name.slice(profile.name.length + 1) : "恒星";
-    return { marker, orbit, caption: label.textContent };
+    const caption = i ? body.caption : "恒星";
+    label.textContent = caption.length > 12 ? caption.slice(0, 11) + "…" : caption;
+    return { marker, orbit, caption };
   });
 }
 

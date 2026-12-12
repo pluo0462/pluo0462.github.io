@@ -9,6 +9,39 @@ a { color: var(--mint); text-decoration: none; }
 .heading p { margin: 7px 0 0; color: #98b4b9; }
 .heading label { font-size: 13px; color: #9eb7b8; }
 #systemSelect { max-width: 55vw; margin-left: 7px; }
+.system-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.system-actions button, #addPlanet { font-size: 13px; }
+.editing .bar { flex-wrap: wrap; }
+.editing #orbits { user-select: none; }
+.editing .body:not([data-index="0"]) { cursor: grab; touch-action: none; }
+.editing #orbits.dragging, .editing #orbits.dragging .body { cursor: grabbing; }
+.editing #orbitHint, #addPlanet { color: var(--mint); }
+#bodyEditor { border-top: 1px solid var(--line); padding: 10px 0; margin-top: 12px; }
+#bodyEditor label {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  align-items: center;
+  color: #b5c8cc;
+  margin: 8px 0;
+}
+#bodyEditor input, #bodyEditor select {
+  min-width: 0;
+  margin: 0;
+  background: #0c171c;
+  color: #e5f6f4;
+  border: 1px solid #384749;
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+#bodyEditor p, #orbitWarning, #systemError { font-size: 13px; line-height: 1.6; margin: 8px 0 0; }
+#bodyEditor p { color: #9eb7b8; }
+#bodyEditor #planetForecast { color: var(--mint); font-variant-numeric: tabular-nums; }
+#orbitWarning { color: #ffcb80; }
+#removePlanet, #systemError { color: #ff998b; }
+#removePlanet { background: transparent; border-color: #754944; margin-top: 5px; }
+#bodyEditor input:invalid { border-color: #ff998b; }
+#cards button { min-width: 0; }
 .explorer, .archive {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(330px, 29vw, 400px);

@@ -14,12 +14,24 @@
           <h1 id="systemName"></h1>
           <p id="summary"></p>
         </div>
-        <label>切换恒星系 <select id="systemSelect"></select></label>
+        <div class="system-actions">
+          <label>切换恒星系 <select id="systemSelect"></select></label>
+          <div id="browseActions" class="system-actions">
+            <button id="systemUndo">撤销</button>
+            <button id="systemRedo">重做</button>
+            <button id="editSystem" class="primary">编辑恒星系</button>
+          </div>
+          <div id="editActions" class="system-actions" hidden>
+            <button id="cancelSystem">取消</button>
+            <button id="applySystem" class="primary">应用修改</button>
+          </div>
+        </div>
       </div>
       <div id="explorer" class="explorer">
         <section class="atlas">
           <div class="bar">
             <small>轨道示意图</small>
+            <button id="addPlanet" hidden>＋ 添加行星</button>
             <label><input id="zone" type="checkbox" checked />宜居带</label>
             <label><input id="tracks" type="checkbox" checked />轨道</label>
             <label><input id="names" type="checkbox" checked />名称</label>
@@ -27,7 +39,7 @@
           <div class="sky">
             <svg id="orbits" viewBox="-350 -235 700 470" role="group" aria-label="恒星和行星，按左右键切换"></svg>
           </div>
-          <div class="legend"><span>天体大小及距离未按真实比例绘制</span><span id="planetCount"></span></div>
+          <div class="legend"><span id="orbitHint">天体大小及距离未按真实比例绘制</span><span id="planetCount"></span></div>
         </section>
         <div id="cards" aria-label="按轨道选择天体"></div>
         <section class="profile">
@@ -40,6 +52,24 @@
             </div>
           </div>
           <p id="description"></p>
+          <div id="bodyEditor" hidden>
+            <div id="starFields">
+              <label>恒星系名称<input id="starName" required /></label>
+              <label>主星光谱型<select id="spectrum"><option value="">自动生成</option></select></label>
+              <p>切换光谱型时，行星轨道随宜居带等比例缩放。</p>
+            </div>
+            <div id="planetFields">
+              <label>行星名称<input id="planetName" /></label>
+              <label>行星类型<select id="planetType"></select></label>
+              <label>大小<select id="planetSize"></select></label>
+              <label>距离（AU）<input id="distanceAU" type="number" step="any" required /></label>
+              <label>角度（°）<input id="angle" type="number" min="0" max="360" step="any" required /></label>
+              <p id="planetForecast"></p>
+              <button id="removePlanet">删除行星</button>
+            </div>
+            <div id="systemError" role="alert"></div>
+            <div id="orbitWarning"></div>
+          </div>
           <div id="rating"></div>
           <div class="modes" id="tabs"></div>
           <div id="facts"></div>
