@@ -5,17 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>银河系全图 · 星域航图</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="editor/editor.css" id="editorStyles" media="not all" />
+    <link rel="stylesheet" href="files/file-menu.css" />
   </head>
   <body>
     <header>
-      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
+      <strong><i>✧</i> 星域航图</strong>
+      <details id="files">
+        <summary>文件</summary>
+        <div>
+          <button data-file="empty">新建空白星图</button>
+          <button data-file="generate">生成新星域</button>
+          <hr />
+          <button data-file="import">导入 JSON <kbd>Ctrl+O</kbd></button>
+          <button data-file="export">导出 JSON <kbd>Ctrl+S</kbd></button>
+          <hr />
+          <button data-file="properties">地图属性</button>
+        </div>
+      </details>
+      <div id="identity"><span id="mapName"></span><span id="docStatus"></span></div>
       <nav class="view-tabs" aria-label="视图切换">
-        <span aria-current="page">银河系全图</span>
-        <a id="sectorLink" href="planner.html">星域</a>
-        <a id="systemLink" href="system.html">恒星系</a>
-        <a id="editorLink" href="editor/index.html">星图编辑</a>
+        <a href="#overview" data-view="overview">银河系全图</a>
+        <a href="#planner" data-view="planner">星域</a>
+        <a href="#system" data-view="system">恒星系</a>
+        <a href="#editor" data-view="editor">星图编辑</a>
       </nav>
     </header>
+    <div id="outlet"></div>
+    <input type="file" id="openFile" accept=".json,application/json" hidden />
+    <dialog id="fileDialog" aria-labelledby="fileTitle"></dialog>
+    <div role="status" id="message" hidden></div>
+    <template id="overviewTemplate">
     <main>
       <div class="heading overview-heading">
         <h1>银河系全图</h1>
@@ -58,12 +78,30 @@
         <div class="legend"><span>✦　星系</span><span>━　直连航线</span></div>
       </section>
     </main>
+    </template>
     <script src="star-system.js"></script>
     <script src="galaxy-generator.js"></script>
-    <script src="sector-store.js"></script>
+    <script src="galaxy.js"></script>
     <script src="label-layout.js"></script>
     <script src="star-map.js"></script>
     <script src="map-viewport.js"></script>
+    <script src="editor/editor-state.js"></script>
+    <script src="editor/editor-commands.js"></script>
+    <script src="core/map-history.js"></script>
+    <script src="files/map-validator.js"></script>
+    <script src="core/map-document.js"></script>
+    <script src="files/map-io.js"></script>
+    <script src="core/map-state.js"></script>
+    <script src="core/router.js"></script>
+    <script src="files/file-dialog.js"></script>
+    <script src="files/file-menu.js"></script>
     <script src="overview.js"></script>
+    <script src="app.js"></script>
+    <script src="system.js"></script>
+    <script src="editor/editor-overlay.js"></script>
+    <script src="editor/editor-inspector.js"></script>
+    <script src="editor/editor-interaction.js"></script>
+    <script src="editor/editor.js"></script>
+    <script src="core/application.js"></script>
   </body>
 </html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>旧版星图存档迁移 · 星域航图</title>
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>旧版星图存档迁移</h1>
+      <p>此工具只读取当前浏览器在本地址的旧存档，不会修改或删除它们。请使用原来的浏览器、主机名和端口。</p>
+      <p id="summary" role="status"></p>
+      <section id="list" aria-label="旧版存档"></section>
+      <p>下载后，在新版应用中选择「文件 → 导入 JSON」。</p>
+      <a href="../index.html">打开星域航图</a>
+    </main>
+    <script src="../star-system.js"></script>
+    <script src="../core/map-history.js"></script>
+    <script src="../core/map-document.js"></script>
+    <script src="../files/map-validator.js"></script>
+    <script src="../files/map-io.js"></script>
+    <script src="legacy-export.js"></script>
+  </body>
+</html>

@@ -60,11 +60,12 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
 
   return function render({
     active = new Set(), distances = new Map(), path = [], endpoints = [], origin = null,
+    onRoute,
   } = {}) {
     world.replaceChildren();
     drawStarBackground();
     function line(a, b, color, width) {
-      svg("line", {
+      return svg("line", {
         x1: byId.get(a).position.x,
         y1: byId.get(a).position.y,
         x2: byId.get(b).position.x,
@@ -73,7 +74,20 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
         "stroke-width": width,
       });
     }
-    for (const edge of edges) line(edge.a, edge.b, "#465e68", 1);
+    const routes = [];
+    for (const { a, b } of edges) {
+      const base = line(a, b, "#465e68", 1);
+      if (onRoute) routes.push({ a, b, base });
+    }
+    for (const { a, b, base } of routes) {
+      const hit = base.cloneNode();
+      base.setAttribute("class", "route-base");
+      hit.setAttribute("class", "route-hit");
+      hit.setAttribute("data-a", a);
+      hit.setAttribute("data-b", b);
+      world.append(hit);
+      onRoute({ a, b, base, hit });
+    }
     path.slice(1).forEach((id, i) => line(path[i], id, "#99efd4", 3));
     for (const star of stars) {
       drawStarMarker(star, active.has(star.id), star.id === origin);

@@ -1,0 +1,170 @@
+AtlasEditor.interaction = function (editor) {
+  const { el, star, route, checkPosition } = AtlasEditor;
+  const { state, overlay, inspector } = editor;
+  const map = el("overviewMap");
+  let frame, hoverFrame;
+  const position = id => editor.galaxy.byId.get(id).position;
+  function coords(point) {
+    el("coords").textContent = "X " + point.x.toFixed(2) + "　Y " + point.y.toFixed(2);
+  }
+  function center() {
+    const s = state.selection;
+    if (!s) return;
+    if (s.type === "star") editor.viewport.center(position(s.id));
+    else {
+      const a = position(s.a), b = position(s.b);
+      editor.viewport.center({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    }
+  }
+  function beginDrag(event, anchor) {
+    const target = event.target.closest(".node");
+    if (!target || state.tool !== "select" || state.space) return;
+    const id = Number(target.dataset.id), original = position(id);
+    const previous = state.selection;
+    let preview;
+    const offset = point => ({
+      x: original.x + (point.x - anchor.x),
+      y: original.y + (point.y - anchor.y),
+    });
+    function start() {
+      if (preview) return;
+      // 拖动期间维持画布尺寸，避免面板展开改变坐标变换。
+      state.interaction = { kind: "drag", id };
+      if (state.selection?.id !== id) {
+        state.selection = star(id);
+        el("selection").textContent = "已选择 1 个星系";
+        overlay.select();
+        inspector.render();
+      }
+      preview = overlay.drag(id);
+    }
+    function restore() {
+      cancelAnimationFrame(frame);
+      if (!preview) return;
+      preview(original);
+      inspector.coords(original);
+      state.interaction = null;
+      editor.hint();
+    }
+    return {
+      move(point) {
+        if (state.draft) return;
+        start();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const next = offset(point);
+          const { error, warning } = checkPosition(editor.galaxy, next, id);
+          preview(next, Boolean(error));
+          coords(next);
+          inspector.coords(next);
+          editor.hint(error || warning || "松开应用位置 · Esc 取消");
+        });
+      },
+      end(point) {
+        const next = offset(point);
+        restore();
+        inspector.guard(() => editor.execute({ type: "moveStar", id, position: next }, null, previous));
+      },
+      cancel() {
+        restore();
+        if (preview && previous !== state.selection) editor.select(previous);
+      },
+    };
+  }
+
+  map.addEventListener("pointermove", event => {
+    if (!event.isPrimary || state.interaction?.kind === "drag") return;
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = requestAnimationFrame(() => {
+      if (state.interaction?.kind === "drag") return;
+      const point = editor.viewport.point(event);
+      coords(point);
+      if (state.space || event.buttons || el("modal").open) {
+        if (event.buttons && state.tool !== "select") overlay.clear();
+        return;
+      }
+      if (state.tool === "add") {
+        const { error, warning } = checkPosition(editor.galaxy, point);
+        overlay.preview(point, null, Boolean(error));
+        editor.hint(error || warning);
+      } else if (state.interaction?.kind === "link") {
+        const node = event.target.closest(".node");
+        overlay.preview(point, node ? +node.dataset.id : null);
+      }
+    });
+  });
+  map.addEventListener("pointerleave", () => {
+    cancelAnimationFrame(hoverFrame);
+    if (state.tool === "add" || state.tool === "link") overlay.clear();
+  });
+  function activate(target, point) {
+    const node = target.closest(".node"), line = target.closest(".route-hit");
+    const id = node ? Number(node.dataset.id) : null;
+    if (state.space || state.tool === "pan") return;
+    if (state.tool === "select") {
+      const selection = node ? star(id) : line ? route(+line.dataset.a, +line.dataset.b) : null;
+      inspector.guard(() => editor.select(selection));
+    } else if (state.tool === "add") {
+      if (node || !point) return editor.hint("请点击空白处放置恒星系");
+      const { error } = checkPosition(editor.galaxy, point);
+      if (error) return editor.hint(error);
+      inspector.add(point);
+    } else if (node) {
+      const first = state.interaction?.id;
+      if (first === undefined) editor.tool("link", id);
+      else if (first === id) editor.tool("link");
+      else editor.execute({ type: "addRoute", a: first, b: id });
+    }
+  }
+  map.addEventListener("click", event => activate(event.target, editor.viewport.point(event)));
+  map.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || !event.target.closest(".node")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    activate(event.target);
+  });
+  function release() {
+    state.space = false;
+    map.classList.remove("panning");
+  }
+  const { signal } = editor;
+  signal.addEventListener("abort", () => {
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(hoverFrame);
+  });
+  window.addEventListener("blur", () => {
+    release();
+    editor.viewport.cancel();
+  }, { signal });
+  window.addEventListener("keyup", event => {
+    if (event.code === "Space") release();
+  }, { signal });
+  document.addEventListener("keydown", event => {
+    if (editor.app.busy || event.isComposing || event.altKey || document.querySelector("dialog[open]") ||
+        event.target.closest("input, textarea, select, [contenteditable]")) return;
+    const key = event.key.toLowerCase();
+    if (state.interaction?.kind === "drag") {
+      if (key === "escape") editor.viewport.cancel();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      if (key !== "z" && key !== "y") return;
+      event.preventDefault();
+      el(key === "y" || event.shiftKey ? "redo" : "undo").click();
+      return;
+    }
+    const tools = { v: "select", h: "pan", l: "link", s: "add" };
+    if (key === " " && !event.target.closest("a") &&
+        (!event.target.closest("button") || event.target.closest("#tools"))) {
+      state.space = true;
+      map.classList.add("panning");
+    } else if (Object.hasOwn(tools, key)) el(tools[key]).click();
+    else if (key === "delete") el("remove").click();
+    else if (key === "escape") inspector.guard(() => editor.tool("select"));
+    else if (key === "f") center();
+    else if (key === "0") editor.viewport.fit();
+    else return;
+    event.preventDefault();
+  }, { signal });
+  return { beginDrag };
+};

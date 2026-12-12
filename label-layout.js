@@ -6,12 +6,11 @@ class UniformGrid {
 
   *keys(left, top, right, bottom) {
     const size = 32;
-    for (let y = Math.floor(top / size); y <= Math.floor(bottom / size); y++) {
-      for (
-        let x = Math.floor(left / size);
-        x <= Math.floor(right / size);
-        x++
-      ) {
+    // 极大坐标的网格编号可能无法再逐一递增。
+    const cell = n => Math.max(Number.MIN_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n / size)));
+    const lastY = cell(bottom), lastX = cell(right);
+    for (let y = cell(top); y <= lastY; y++) {
+      for (let x = cell(left); x <= lastX; x++) {
         yield x + "," + y;
       }
     }

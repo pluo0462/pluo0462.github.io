@@ -2,57 +2,34 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>星图编辑 · 星域航图</title>
-    <link rel="stylesheet" href="../style.css" />
-    <link rel="stylesheet" href="editor.css" />
+    <title>星域航图</title>
+    <script>location.replace("../index.html" + location.search + "#editor");</script>
   </head>
   <body>
-    <header>
-      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
-      <nav class="view-tabs" aria-label="视图切换">
-        <a href="../index.html">银河系全图</a>
-        <a href="../planner.html">星域</a>
-        <a href="../system.html">恒星系</a>
-        <span aria-current="page">星图编辑</span>
-      </nav>
-    </header>
+    <template id="view">
     <main>
-      <div class="heading">
+      <div class="topbar">
         <h1>星图编辑</h1>
+        <b id="sectorName"></b><span id="count"></span>
+        <div class="history">
+          <button id="undo"  aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 10l6 6M3 10h10q7 0 7 9"/></svg><span>撤销</span></button>
+          <button id="redo"  aria-label="重做"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l6 6-6 6M21 10H11q-7 0-7 9"/></svg><span>重做</span></button>
+        </div>
+        <button id="togglePanel" aria-controls="panel" title="展开或收起属性面板" aria-label="属性"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM14 4v16"/></svg><span>属性</span></button>
       </div>
-      <section aria-label="星图编辑器">
-        <div class="bar">
-          <b id="sectorName"></b>
-          <code id="count"></code>
+      <div class="workspace">
+        <div id="tools" role="group" aria-label="编辑工具">
+          <button id="select" title="选择 (V)" data-tool="select" aria-label="选择"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l16 10-7 1-4 7z"/></svg><span>选择</span></button>
+          <button id="pan" title="平移 (H)" data-tool="pan" aria-label="平移"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5a1.5 1.5 0 013 0v6-8a1.5 1.5 0 013 0v8-6a1.5 1.5 0 013 0v7-4a1.5 1.5 0 013 0v7a6 6 0 01-6 6h-2q-3 0-5-3l-4-6q0-3 3-1l2 2"/></svg><span>平移</span></button>
+          <button id="add" title="添加 (S)" data-tool="add" aria-label="添加"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15v6m-3-3h6"/></svg><span>添加</span></button>
+          <button id="link" title="连线 (L)" data-tool="link" aria-label="连线"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16l8-8M9 18a3 3 0 11-6 0 3 3 0 016 0M21 6a3 3 0 11-6 0 3 3 0 016 0"/></svg><span>连线</span></button>
+          <button id="remove" title="删除 (Delete)" class="danger" aria-label="删除"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 3h6M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>删除</span></button>
         </div>
-        <div id="editor">
-          <label>编辑操作
-            <select id="editTool">
-              <option value="addStar">添加恒星系</option>
-              <option value="removeStar">删除恒星系</option>
-              <option value="addRoute">添加航线</option>
-              <option value="removeRoute">删除航线</option>
-            </select>
-          </label>
-          <span id="editHint" role="status"></span>
-        </div>
-        <dialog id="addStarDialog" aria-labelledby="addStarTitle">
-          <h2 id="addStarTitle">添加恒星系</h2>
-          <form id="addStarForm">
-            <label for="newStarName">恒星系名称</label>
-            <input id="newStarName" required autocomplete="off" autofocus />
-            <p id="addStarError" role="alert"></p>
-            <div class="actions">
-              <button id="cancelStar" type="button">取消</button>
-              <button type="submit" class="primary">添加</button>
-            </div>
-          </form>
-        </dialog>
         <div class="sky">
           <svg id="overviewMap" role="group"
-               aria-label="全部星系及其直连航线" aria-describedby="count">
+               aria-label="全部星系及其直连航线" aria-describedby="editHint">
             <g id="world"></g>
+            <g id="preview" pointer-events="none"></g>
           </svg>
           <div class="zoom">
             <button id="plus" aria-label="放大">＋</button>
@@ -60,15 +37,28 @@
             <button id="fit" aria-label="查看全图">⛶</button>
           </div>
         </div>
-        <div class="legend"><span>✦　星系</span><span>━　直连航线</span></div>
-      </section>
+        <aside id="panel" aria-label="属性面板">
+          <div class="panel-head"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="收起属性面板">×</button></div>
+          <div id="inspector"></div>
+        </aside>
+      </div>
+      <footer>
+        <span id="coords">X —　Y —</span><span id="scale"></span>
+        <span id="selection"></span><span id="editHint" role="status"></span>
+      </footer>
     </main>
-    <script src="../star-system.js"></script>
-    <script src="../galaxy-generator.js"></script>
-    <script src="../sector-store.js"></script>
-    <script src="../label-layout.js"></script>
-    <script src="../star-map.js"></script>
-    <script src="../map-viewport.js"></script>
-    <script src="editor.js"></script>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <h2 id="modalTitle"></h2>
+      <div id="modalBody"></div>
+    </dialog>
+    <template id="fields">
+      <label>恒星系名称<input name="starName" required autocomplete="off" /></label>
+      <div class="pair">
+        <label>X 坐标<input name="x" type="number" step="any" required /></label>
+        <label>Y 坐标<input name="y" type="number" step="any" required /></label>
+      </div>
+      <div class="notice" role="alert"></div>
+    </template>
+    </template>
   </body>
 </html>

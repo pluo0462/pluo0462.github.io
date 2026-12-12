@@ -1,4 +1,4 @@
-function createMapViewport(map, onZoom) {
+function createMapViewport(map, onZoom, options = {}) {
   let width, height, cx, cy, scale, gesture;
   let suppressClick = false;
 
@@ -8,6 +8,7 @@ function createMapViewport(map, onZoom) {
     map.setAttribute("viewBox", [cx - w / 2, cy - h / 2, w, h].join(" "));
   }
   function fit() {
+    if (gesture?.drag) return;
     scale = 1;
     cx = width / 2;
     cy = height / 2;
@@ -15,7 +16,8 @@ function createMapViewport(map, onZoom) {
     onZoom(scale);
   }
   function zoom(factor, anchor = { x: cx, y: cy }) {
-    const next = Math.min(8 * width / 960, Math.max(0.65, scale * factor));
+    if (gesture?.drag) return;
+    const next = Math.min(8 * Math.max(1, width / 960, height / 610), Math.max(0.65, scale * factor));
     cx = anchor.x + (cx - anchor.x) * scale / next;
     cy = anchor.y + (cy - anchor.y) * scale / next;
     scale = next;
@@ -37,20 +39,34 @@ function createMapViewport(map, onZoom) {
     if (!e.isPrimary || e.button !== 0) return;
     suppressClick = false;
     gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, anchor: point(e) };
-    (e.target.closest(".node") ?? map).setPointerCapture(e.pointerId);
+    gesture.drag = options.beginDrag?.(e, gesture.anchor);
+    (e.target.closest(".node, .route-hit") ?? map).setPointerCapture(e.pointerId);
   };
   map.onpointermove = (e) => {
     if (gesture?.id !== e.pointerId) return;
     if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 4) suppressClick = true;
     if (suppressClick) {
       const p = point(e);
+      if (gesture.drag) return gesture.drag.move(p);
       cx += gesture.anchor.x - p.x;
       cy += gesture.anchor.y - p.y;
       view();
     }
   };
-  map.onlostpointercapture = map.onpointercancel = map.onpointerup = (e) => {
-    if (gesture?.id === e.pointerId) gesture = null;
+  function cancel() {
+    const drag = gesture?.drag;
+    gesture = null;
+    suppressClick = true;
+    drag?.cancel();
+  }
+  map.onlostpointercapture = map.onpointercancel = (e) => {
+    if (gesture?.id === e.pointerId) cancel();
+  };
+  map.onpointerup = (e) => {
+    if (gesture?.id !== e.pointerId) return;
+    const { drag } = gesture;
+    gesture = null;
+    if (drag && suppressClick) drag.end(point(e));
   };
   map.addEventListener("click", (e) => {
     if (suppressClick && e.detail > 0) {
@@ -58,9 +74,20 @@ function createMapViewport(map, onZoom) {
       e.stopImmediatePropagation();
     }
   }, true);
-  return function setBounds(galaxy) {
+  function setBounds(galaxy) {
     width = galaxy.width;
     height = galaxy.height;
     fit();
-  };
+  }
+  // 保留旧页面直接调用 setBounds 的方式。
+  return Object.assign(setBounds, {
+    point, fit, cancel,
+    getScale: () => scale,
+    center({ x, y }) {
+      if (gesture?.drag) return;
+      cx = x;
+      cy = y;
+      view();
+    },
+  });
 }

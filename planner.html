@@ -2,20 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>星域航图 · Astral Atlas</title>
-    <link rel="stylesheet" href="style.css" />
+    <title>星域航图</title>
+    <script>location.replace("index.html" + location.search + "#planner");</script>
   </head>
   <body>
-    <header>
-      <strong><i>✧</i> 星域航图</strong><span>ASTRAL ATLAS</span>
-      <nav class="view-tabs" aria-label="视图切换">
-        <a id="overviewLink" href="index.html">银河系全图</a>
-        <span aria-current="page">星域</span>
-        <a id="systemLink" href="system.html">恒星系</a>
-        <a id="editorLink" href="editor/index.html">星图编辑</a>
-      </nav>
-    </header>
+    <template id="view">
     <main>
       <div class="heading">
         <div>
@@ -92,13 +83,6 @@
       </div>
     </main>
     <!-- 使用经典脚本以支持直接打开本地文件；交互脚本最后加载。 -->
-    <script src="star-system.js"></script>
-    <script src="galaxy-generator.js"></script>
-    <script src="sector-store.js"></script>
-    <script src="galaxy.js"></script>
-    <script src="label-layout.js"></script>
-    <script src="star-map.js"></script>
-    <script src="map-viewport.js"></script>
-    <script src="app.js"></script>
+    </template>
   </body>
 </html>
