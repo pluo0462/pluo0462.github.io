@@ -15,10 +15,10 @@ function installFileMenu(app) {
     }
   }
 
-  app.replace = async (candidate, view) => {
+  app.replace = async (candidate, view, verify) => {
     if (app.doc.dirty) {
-      const answer = await dialog("当前星图尚未导出", {
-        message: "「" + app.doc.metadata.name + "」存在未导出的修改。替换后将无法恢复。",
+      const answer = await dialog("当前星图尚未保存", {
+        message: "「" + app.doc.metadata.name + "」存在未保存的修改。替换后将无法恢复。",
         choices: [["discard", "放弃修改", "danger"], ["save", "先导出 JSON"]],
       });
       if (!answer) return;
@@ -31,6 +31,7 @@ function installFileMenu(app) {
         if (!ready) return;
       }
     }
+    if (verify) await verify();
     app.activate(candidate, view);
     app.message("已载入地图 · " + candidate.metadata.name);
   };
@@ -70,7 +71,7 @@ function installFileMenu(app) {
         ["创建方式", generator.type === "empty" ? "空白地图" : "种子生成"],
         ["生成种子", generator.seed], ["初始星系数量", generator.baseCount],
         ["当前星系数量", galaxy.stars.length], ["航线数量", galaxy.edges.length],
-        ["地图尺寸", dimensions(galaxy)], ["导出格式", "V3"],
+        ["地图尺寸", dimensions(galaxy)], ["导出格式", "V" + app.doc.exportVersion()],
       ],
       choices: [["apply", "应用修改"]],
       validate: ({ mapName }) => mapName.trim() ? "" : "请输入地图名称",
@@ -110,7 +111,7 @@ function installFileMenu(app) {
     }
   };
 
-  const actions = { empty: createEmpty, generate, properties, import: () => picker.click(), export: download };
+  const actions = { library: installLibrary(app, dialog), empty: createEmpty, generate, properties, import: () => picker.click(), export: download };
   // 新增星系和地图属性有自己的模态表单，提示期间保留原表单和输入焦点。
   function exportFromForm(form) {
     if (document.getElementById("exportPrompt")) return;

@@ -316,7 +316,7 @@ test("拒绝无效存档，不替换原文档或历史", async () => {
   doc.execute({ type: "metadata", name: "旧图", description: "" });
   const json = doc.exportJSON();
   for (const corrupt of [
-    data => data.version++,
+    data => data.version = 5,
     data => data.format = "unknown",
     data => data.galaxy.width = 0,
     data => data.galaxy.nextId = 0,

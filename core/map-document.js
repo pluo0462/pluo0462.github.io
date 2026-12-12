@@ -36,6 +36,7 @@ class MapDocument {
     this.history = new MapHistory();
     this.planetCounters = new Map();
     this.beltCounters = new Map();
+    this.localCopies = new Map();
     this.revision = this.exportedRevision = 0;
     this.notify("reset");
     return this;
@@ -68,15 +69,23 @@ class MapDocument {
     return this.reset(file.metadata, file.generator, { ...file.galaxy, stars }, file.version);
   }
 
+  exportVersion(galaxy = this.galaxy) {
+    return galaxy.stars.some(node => node.note) ? 4 : 3;
+  }
+
   exportJSON(galaxy = this.galaxy, metadata = this.metadata) {
     const { width, height, nextId, stars, edges } = galaxy;
     return JSON.stringify({
-      format: "astral-atlas", version: 3, metadata, generator: this.generator,
+      format: "astral-atlas", version: this.exportVersion(galaxy), metadata, generator: this.generator,
       galaxy: { width, height, nextId, stars, edges: edges.map(({ a, b }) => ({ a, b })) },
     }, null, 2);
   }
 
-  get dirty() { return this.revision !== this.exportedRevision; }
+  get locallySaved() {
+    return Array.from(this.localCopies.values()).some(copy => copy.revision === this.revision);
+  }
+
+  get dirty() { return this.revision !== this.exportedRevision && !this.locallySaved; }
   isDirty() { return this.dirty; }
 
   markExported() {
@@ -111,10 +120,11 @@ class MapDocument {
       record.after.metadata.name = command.name.trim();
       record.after.metadata.description = command.description;
     }
-    if (record.after.edges?.length && ["editRoutes", "removeStarAndReconnect"].includes(record.type)) {
+    if (record.type === "updateNotes" || record.after.node?.note ||
+        (record.after.edges?.length && ["editRoutes", "removeStarAndReconnect"].includes(record.type))) {
       const next = AtlasEditor.applyRecord(this.galaxy, record, false);
       const json = this.exportJSON({ ...this.galaxy, ...next }, record.after.metadata);
-      if (new Blob([json]).size > MapIO.limit) throw new Error("操作后文件超过 32 MiB，请减少新增航线");
+      if (new Blob([json]).size > MapIO.limit) throw new Error("操作后文件超过 32 MiB，请减少备注或新增航线");
     }
     record.after.revision = ++this.history.sequence;
     return this.apply(record);

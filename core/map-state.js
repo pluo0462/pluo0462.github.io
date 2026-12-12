@@ -15,7 +15,7 @@ const Atlas = {
     const name = document.getElementById("mapName");
     name.textContent = name.title = this.doc.metadata.name;
     document.getElementById("docStatus").textContent =
-      this.pending ? "● 待应用" : this.doc.dirty ? "● 未导出" : "";
+      this.pending ? "● 待应用" : this.doc.dirty ? "● 未保存" : this.doc.locallySaved ? "✓ 本机已保存" : "";
   },
 
   message(text) {
@@ -44,7 +44,7 @@ const Atlas = {
     this.unsubscribe = doc.subscribe(event => {
       this.status();
       if (!reminded && doc.dirty) {
-        this.message("当前地图仅保存在内存中，请使用 Ctrl+S 导出 JSON 文件。");
+        this.message("当前地图仅保存在内存中，可在文件菜单保存本机副本或用 Ctrl+S 导出。");
         reminded = true;
       }
       this.current?.changed?.(event);

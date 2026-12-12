@@ -64,6 +64,8 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
   const before = { selection, edges: [] };
   const after = { selection: null, edges: [] };
   const record = { type, before, after };
+  if (["moveStars", "removeStars", "updateNotes"].includes(type))
+    return AtlasEditor.batch(galaxy, record, command);
   if (type === "editRoutes" || type === "removeStarAndReconnect")
     return AtlasEditor.editRoutes(galaxy, record, command);
   if (type === "addRoute" || type === "removeRoute") {
@@ -110,22 +112,24 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
     fields.primaryStar.hot = node.system.primaryStar.hot;
     const system = new StarSystem({ ...node.system, ...fields, name });
     if (JSON.stringify(system) === JSON.stringify(node.system)) return null;
-    after.node = new SystemNode(system, node.position);
+    after.node = new SystemNode(system, node.position, node.note);
     after.selection = star(id);
     record.label = "编辑恒星系「" + name + "」";
     return record;
   }
+  const note = command.note === undefined ? node?.note ?? "" : command.note;
+  if (typeof note !== "string" || [...note].length > 2000) throw new Error("备注最多 2000 字");
   const check = AtlasEditor.checkPosition(galaxy, position, id);
   if (check.error) throw new Error(check.error);
   if (type === "addStar") {
     if (!Number.isSafeInteger(nextId + 1)) throw new Error("星系编号已达到上限");
     record.index = stars.length;
-    after.node = new SystemNode(StarSystem.create(seed, nextId, name), position);
+    after.node = new SystemNode(StarSystem.create(seed, nextId, name), position, note);
     record.label = "添加「" + name + "」";
   } else if (type === "updateStar" || type === "moveStar") {
-    if (name === node.system.name && AtlasEditor.distance(position, node.position) < 1e-9) return null;
+    if (note === (node.note ?? "") && name === node.system.name && AtlasEditor.distance(position, node.position) < 1e-9) return null;
     const system = name === node.system.name ? node.system : new StarSystem({ ...node.system, name });
-    after.node = new SystemNode(system, position);
+    after.node = new SystemNode(system, position, note);
     record.label = (type === "moveStar" ? "移动" : "修改") + "「" + name + "」";
   } else throw new Error("未知编辑操作");
   after.selection = star(after.node.id);
@@ -135,6 +139,11 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
 AtlasEditor.applyRecord = function (galaxy, record, undo) {
   const from = undo ? record.after : record.before;
   const to = undo ? record.before : record.after;
+  if (from.nodes) return {
+    stars: AtlasEditor.mergeChanges(galaxy.stars, from.nodes, to.nodes, "node"),
+    edges: AtlasEditor.mergeChanges(galaxy.edges, from.edges, to.edges, "edge"),
+    nextId: galaxy.nextId, selection: to.selection,
+  };
   const stars = galaxy.stars.slice();
   const edges = galaxy.edges.slice();
   if (from.node) stars.splice(record.index, 1);

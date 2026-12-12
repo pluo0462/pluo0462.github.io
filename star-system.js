@@ -258,7 +258,8 @@ class StarSystem {
 }
 
 class SystemNode {
-  constructor(system, { x, y }) {
+  constructor(system, { x, y }, note = "") {
+    if (note) this.note = note;
     this.system = system;
     this.position = { x, y };
   }
@@ -269,7 +270,7 @@ class SystemNode {
 
   static fromRecord(record) {
     if (record.system)
-      return new SystemNode(new StarSystem(record.system), record.position);
+      return new SystemNode(new StarSystem(record.system), record.position, record.note);
     const { id, name, hot, seedX, seedY, x, y } = record;
     const generationSeed = { first: seedX ?? Math.round(x), second: seedY ?? Math.round(y) };
     return new SystemNode(new StarSystem({ id, name, generationSeed, primaryStar: { hot } }), { x, y });

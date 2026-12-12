@@ -89,7 +89,7 @@ function validateMapFile(data) {
   const object = v => v && typeof v === "object" && !Array.isArray(v);
   const text = value => typeof value === "string" && value.trim().length > 0;
   check(data?.format === "astral-atlas", "文件格式错误，请选择 Astral Atlas 星图");
-  check([1, 2, 3].includes(data.version), "不支持此存档版本，仅支持 V1、V2 和 V3");
+  check([1, 2, 3, 4].includes(data.version), "不支持此存档版本，仅支持 V1 至 V4");
   const { metadata, generator, galaxy } = data;
   check(object(metadata) && text(metadata.name) && typeof metadata.description === "string", "地图属性无效");
   for (const date of [metadata.createdAt, metadata.updatedAt])
@@ -118,13 +118,15 @@ function validateMapFile(data) {
     check(integer(generationSeed?.first) && integer(generationSeed?.second), prefix + "生成种子无效");
     check([1, 2].includes(generationVersion), prefix + "生成版本无效");
     check(Array.isArray(sites), prefix + "的设施列表无效");
+    const note = data.version >= 4 && entry.note !== undefined ? entry.note : "";
+    check(typeof note === "string" && [...note].length <= 2000, prefix + "备注必须是 2000 字以内的文本");
     // 设施尚无固定模型，仅作为 JSON 数据原样往返。
     return {
       system: {
         id, name: name.trim(), generationVersion, generationSeed: { first: generationSeed.first, second: generationSeed.second },
         ...validateSystemBodies(entry.system, data.version, prefix), sites: structuredClone(sites),
       },
-      position: { x, y },
+      position: { x, y }, ...(note ? { note } : {}),
     };
   });
   const edges = galaxy.edges.map((edge, i) => {

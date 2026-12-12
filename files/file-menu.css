@@ -49,6 +49,12 @@ kbd { color: #a1b3b2; font-size: 12px; }
   padding: 22px;
   overflow-wrap: anywhere;
 }
+#fileDialog:has(.save-list) { width: min(590px, 94vw); }
+.save-list { max-height: 50vh; overflow: auto; }
+.save-list section { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.save-list small { color: #9ab4ae; }
+.save-list .file-actions { justify-content: start; }
+.save-list button { padding: 6px 9px; }
 #fileTitle { font-size: 19px; margin: 0 0 15px; }
 #fileDialog::backdrop, #exportPrompt::backdrop { background: #03090bc4; }
 #exportPrompt h2 { margin-bottom: 18px; }

@@ -6,8 +6,8 @@
     <title>银河系全图 · 星域航图</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="system.css?v=3" id="systemStyles" media="not all" />
-    <link rel="stylesheet" href="editor/editor.css?v=4" id="editorStyles" media="not all" />
-    <link rel="stylesheet" href="files/file-menu.css" />
+    <link rel="stylesheet" href="editor/editor.css?v=5" id="editorStyles" media="not all" />
+    <link rel="stylesheet" href="files/file-menu.css?v=5" />
   </head>
   <body>
     <header>
@@ -15,6 +15,7 @@
       <details id="files">
         <summary>文件</summary>
         <div>
+          <button data-file="library">存档库</button>
           <button data-file="empty">新建空白星图</button>
           <button data-file="generate">生成新星域</button>
           <hr />
@@ -80,7 +81,7 @@
       </section>
     </main>
     </template>
-    <script src="star-system.js?v=3"></script>
+    <script src="star-system.js?v=5"></script>
     <script src="system-profile.js?v=3"></script>
     <script src="paint/svg.js"></script>
     <script src="paint/star-art.js"></script>
@@ -93,28 +94,30 @@
     <script src="paint/star-map.js?v=4"></script>
     <script src="paint/map-viewport.js?v=4"></script>
     <script src="editor/editor-state.js?v=4"></script>
-    <script src="editor/editor-commands.js?v=4"></script>
+    <script src="editor/editor-selection.js?v=5"></script>
+    <script src="editor/editor-commands.js?v=5"></script>
     <script src="core/map-history.js"></script>
-    <script src="files/map-validator.js?v=3"></script>
-    <script src="core/map-document.js?v=4"></script>
+    <script src="files/map-validator.js?v=5"></script>
+    <script src="core/map-document.js?v=5"></script>
     <script src="files/map-io.js"></script>
-    <script src="core/map-state.js"></script>
-    <script src="core/router.js?v=4"></script>
-    <script src="files/file-dialog.js"></script>
-    <script src="files/file-menu.js?v=3"></script>
+    <script src="core/map-state.js?v=5"></script>
+    <script src="core/router.js?v=5"></script>
+    <script src="files/file-dialog.js?v=5"></script>
+    <script src="files/save-library.js?v=5"></script>
+    <script src="files/file-menu.js?v=5"></script>
     <script src="overview.js"></script>
     <script src="app.js"></script>
     <script src="system-interaction.js?v=3"></script>
     <script src="system-editor.js?v=3"></script>
     <script src="system.js?v=3"></script>
-    <script src="paint/editor-overlay.js?v=4"></script>
+    <script src="paint/editor-overlay.js?v=5"></script>
     <script src="paint/network-overlay.js?v=4"></script>
     <script src="editor/editor-search.js?v=4"></script>
     <script src="editor/editor-measure.js?v=4"></script>
-    <script src="editor/editor-network.js?v=4"></script>
-    <script src="editor/editor-inspector.js?v=4"></script>
-    <script src="editor/editor-interaction.js?v=4"></script>
-    <script src="editor/editor.js?v=4"></script>
+    <script src="editor/editor-network.js?v=5"></script>
+    <script src="editor/editor-inspector.js?v=5"></script>
+    <script src="editor/editor-interaction.js?v=5"></script>
+    <script src="editor/editor.js?v=5"></script>
     <script src="core/application.js?v=3"></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 // 所有用户输入都以纯文本显示。关闭或按 Esc 等同取消。
-function fileDialog(app, title, { fields = [], rows = [], message, choices, validate } = {}) {
+function fileDialog(app, title, { fields = [], rows = [], content, message, choices, validate } = {}) {
   const dialog = document.getElementById("fileDialog");
   if (dialog.open || dialog.onclose) return Promise.resolve(null);
   const make = (parent, tag, value) => {
@@ -32,6 +32,7 @@ function fileDialog(app, title, { fields = [], rows = [], message, choices, vali
       make(list, "dd", text);
     }
   }
+  content?.(form, make);
   if (message) make(form, "p", message);
   const error = make(form, "div");
   error.setAttribute("role", "alert");

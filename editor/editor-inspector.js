@@ -55,7 +55,7 @@ AtlasEditor.createInspector = function (editor) {
   function form(parent, initial, id) {
     const form = element(parent, "form");
     form.append(el("fields").content.cloneNode(true));
-    const { starName, x, y } = form.elements;
+    const { starName, x, y, note } = form.elements;
     const notice = form.querySelector(".notice");
     function coords(point) {
       x.value = point.x.toFixed(2);
@@ -63,10 +63,11 @@ AtlasEditor.createInspector = function (editor) {
     }
     coords(initial);
     starName.value = id === undefined ? "" : name(id);
-    const original = [starName.value, x.value, y.value];
+    note.value = id === undefined ? "" : node(id).note ?? "";
+    const original = [starName.value, x.value, y.value, note.value];
     function command() {
       return {
-        type: id === undefined ? "addStar" : "updateStar", id, name: starName.value,
+        type: id === undefined ? "addStar" : "updateStar", id, name: starName.value, note: note.value,
         position: {
           x: x.value === original[1] ? initial.x : x.valueAsNumber,
           y: y.value === original[2] ? initial.y : y.valueAsNumber,
@@ -84,7 +85,7 @@ AtlasEditor.createInspector = function (editor) {
       const check = checkPosition(editor.galaxy, data.position, id);
       notice.textContent = check.error || check.warning || "";
       if (id !== undefined) {
-        const dirty = [starName, x, y].some((input, i) => input.value !== original[i]);
+        const dirty = [starName, x, y, note].some((input, i) => input.value !== original[i]);
         state.draft = dirty ? data : null;
         submit.disabled = reset.disabled = !dirty;
       }
@@ -105,7 +106,22 @@ AtlasEditor.createInspector = function (editor) {
     editor.status();
   }
   function remove() {
-    editor.network.removal();
+    const s = state.selection;
+    if (s?.type !== "stars") return editor.network.removal();
+    const { galaxy } = editor;
+    const { internal, external } = AtlasEditor.groupStats(galaxy, s.ids);
+    const lines = ["同时移除 " + internal + " 条内部航线和 " + external + " 条对外航线。"];
+    for (const { index, sizes } of AtlasEditor.removalImpact(galaxy, s.ids)) {
+      const label = "区域 " + (index + 1);
+      if (!sizes.length) lines.push(label + " 将被完全移除。");
+      else if (sizes.length > 1) lines.push(label + " 将分裂为 " + sizes.length + " 个区域，星系数为 " + sizes.join("、") + "。");
+      else lines.push(label + " 剩余 " + sizes[0] + " 个星系，仍然连通。");
+    }
+    if (s.ids.length === galaxy.stars.length) lines.push("删除后将保留一张空白星图。");
+    lines.push("可一次撤销全部删除。");
+    confirm("删除所选 " + s.ids.length + " 个星系？", lines, [["取消"], ["确认删除", () => {
+      if (galaxy === editor.galaxy) editor.execute({ type: "removeStars", ids: s.ids });
+    }, "danger"]]);
   }
   function discard() {
     state.draft = null;
@@ -120,9 +136,93 @@ AtlasEditor.createInspector = function (editor) {
       [exporting ? "放弃修改后导出" : "放弃修改", () => { discard(); action(); }],
       [exporting ? "应用后导出" : "应用修改", () => {
         editor.openPanel(true);
-        if (fields.form.reportValidity() && editor.execute(state.draft)) action();
+        if (fields.form.reportValidity()) applyDraft(action);
       }, "primary"],
     ]);
+  }
+  function applyDraft(done) {
+    const command = state.draft;
+    if (!command) return;
+    const apply = () => {
+      if (state.draft === command && editor.execute(command)) done?.();
+    };
+    if (command.type === "updateNotes" && command.mode !== "append") {
+      const count = command.ids.filter(id => node(id).note).length;
+      if (count) return confirm(command.mode === "clear" ? "清空备注？" : "覆盖备注？",
+        ["将修改 " + count + " 个星系已有的备注。"], [["取消"], ["确认修改", apply, "danger"]]);
+    }
+    apply();
+  }
+
+  function group(ids) {
+    const { galaxy } = editor;
+    const { internal, external } = AtlasEditor.groupStats(galaxy, ids);
+    const points = ids.map(id => node(id).position);
+    const { left, right, top, bottom } = AtlasEditor.bounds(points);
+    stats([["内部航线", internal], ["对外航线", external],
+      ["范围", (right - left).toFixed(2) + " × " + (bottom - top).toFixed(2)]]);
+    button(panel, "定位所选 (F)", () => editor.viewport.focus(points));
+    const form = element(panel, "form");
+    const mode = element(element(form, "label", "批量操作"), "select");
+    for (const [value, title] of [["move", "整体移动"], ["append", "追加备注"], ["replace", "覆盖备注"], ["clear", "清空备注"]])
+      element(mode, "option", title).value = value;
+    const pair = element(form, "div", undefined, "pair");
+    const [x, y] = ["ΔX", "ΔY"].map(axis => {
+      const input = element(element(pair, "label", axis), "input");
+      Object.assign(input, { type: "number", step: "any", required: true, value: "0" });
+      return input;
+    });
+    const text = element(form, "textarea");
+    text.placeholder = "每个星系最多 2000 字";
+    text.rows = 3;
+    text.setAttribute("aria-label", "批量备注");
+    const notice = element(form, "div", "", "notice");
+    const actions = element(form, "div", undefined, "pair");
+    const apply = element(actions, "button", "应用偏移", "primary");
+    const reset = button(actions, "放弃修改", discard);
+    const check = AtlasEditor.prepareMove(galaxy, ids);
+    function update() {
+      const move = mode.value === "move";
+      pair.hidden = !move;
+      x.disabled = y.disabled = !move;
+      text.hidden = move || mode.value === "clear";
+      apply.textContent = move ? "应用偏移" : "应用备注";
+      const delta = { x: x.valueAsNumber, y: y.valueAsNumber };
+      const issue = move ? check(delta) : {};
+      notice.textContent = issue.error || issue.warning || "";
+      const dirty = move ? delta.x !== 0 || delta.y !== 0 : mode.value === "clear" || text.value !== "";
+      state.draft = !dirty ? null : move ? { type: "moveStars", ids, delta } :
+        { type: "updateNotes", ids, mode: mode.value, text: text.value };
+      apply.disabled = reset.disabled = !dirty;
+      editor.status();
+    }
+    let previousMode = mode.value;
+    form.oninput = event => {
+      if (event.target === mode && state.draft) {
+        const nextMode = mode.value;
+        mode.value = previousMode;
+        guard(() => {
+          const next = panel.querySelector("select");
+          if (!next) return;
+          next.value = nextMode;
+          next.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        return;
+      }
+      previousMode = mode.value;
+      update();
+    };
+    form.onsubmit = event => { event.preventDefault(); applyDraft(); };
+    fields = { form, notice };
+    update();
+    element(panel, "b", "所选星系 · " + ids.length);
+    const list = element(panel, "div", undefined, "neighbors members");
+    for (const id of ids) {
+      const item = button(list, name(id), () => editor.viewport.center(node(id).position));
+      element(item, "span", "#" + id);
+      item.title = node(id).note || "定位星系";
+    }
+    button(panel, "删除所选", () => guard(remove), "danger");
   }
   function render() {
     const { galaxy } = editor;
@@ -150,6 +250,10 @@ AtlasEditor.createInspector = function (editor) {
       button(panel, "添加恒星系", () => editor.tool("add"), "primary");
       button(panel, "查看全图", editor.viewport.fit);
       return;
+    }
+    if (s.type === "stars") {
+      title.textContent = "已选 " + s.ids.length + " 个星系";
+      return group(s.ids);
     }
     if (s.type === "star") {
       title.textContent = "恒星系属性";
@@ -201,7 +305,7 @@ AtlasEditor.createInspector = function (editor) {
   }
   return {
     render, guard, add, remove, discard, element, button, stats, confirm,
-    coords: point => fields?.coords(point),
+    coords: point => fields?.coords?.(point),
     get adding() { return Boolean(addForm); },
     error(message) {
       const target = addForm ?? fields;

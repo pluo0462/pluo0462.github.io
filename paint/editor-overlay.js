@@ -61,6 +61,14 @@ AtlasEditor.createOverlay = function (editor) {
         mark(route(s.id, other).base, "connected");
       }
       if (interaction?.kind === "link") mark(nodes.get(s.id), "pending");
+    } else if (s?.type === "stars") {
+      const group = new Set(s.ids);
+      for (const id of s.ids) {
+        endpoints.push(id);
+        for (const other of editor.galaxy.neighbors[id]) {
+          if (!group.has(other) || id < other) mark(route(id, other).base, group.has(other) ? "selected" : "connected");
+        }
+      }
     } else if (selectedRoute) {
       endpoints.push(s.a, s.b);
       mark(route(s.a, s.b).base, "selected");
@@ -85,9 +93,16 @@ AtlasEditor.createOverlay = function (editor) {
       shape("circle", { cx: point.x, cy: point.y, r: 3, fill: "currentColor" });
     }
   }
-  function drag(id) {
+  function box(bounds) {
+    clear();
+    if (bounds) shape("rect", {
+      x: bounds.left, y: bounds.top, width: bounds.right - bounds.left,
+      height: bounds.bottom - bounds.top, class: "selection-box",
+    });
+  }
+  function drag(id, labels) {
     const node = nodes.get(id), original = position(id);
-    const label = world.querySelector('[data-label-id="' + id + '"]');
+    const label = labels ? labels.get(id) : world.querySelector('[data-label-id="' + id + '"]');
     const adjacent = editor.galaxy.neighbors[id].map(other => route(id, other));
     return (point, invalid = false) => {
       node.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
@@ -110,7 +125,14 @@ AtlasEditor.createOverlay = function (editor) {
     }
     el("scale").textContent = "缩放 " + Math.round(scale * 100) + "%";
   }
-  return { rebuild, select, clear, preview, drag, zoom,
+  function dragGroup(ids) {
+    const labels = new Map(Array.from(world.querySelectorAll("[data-label-id]"), item => [+item.dataset.labelId, item]));
+    const updates = ids.map(id => [id, drag(id, labels)]);
+    return result => {
+      for (const [id, update] of updates) update(result?.positions.get(id) ?? position(id), result?.invalid.has(id));
+    };
+  }
+  return { rebuild, select, clear, preview, drag, dragGroup, box, zoom,
     nodes, routes,
     search(ids) {
       for (const id of editor.state.matches) nodes.get(id)?.classList.remove("search-match");

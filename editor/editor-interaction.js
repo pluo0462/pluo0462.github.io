@@ -10,17 +10,72 @@ AtlasEditor.interaction = function (editor) {
   function center() {
     const s = state.selection;
     if (!s) return;
+    if (s.type === "stars") return editor.viewport.focus(s.ids.map(position));
     if (s.type === "star") editor.viewport.center(position(s.id));
     else {
       const a = position(s.a), b = position(s.b);
       editor.viewport.center({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
     }
   }
+  function groupGesture(anchor, box, append) {
+    const { galaxy } = editor;
+    const revision = editor.app.doc.revision;
+    const ids = AtlasEditor.ids(state.selection);
+    const check = box ? null : AtlasEditor.prepareMove(galaxy, ids);
+    let update;
+    const delta = point => ({ x: point.x - anchor.x, y: point.y - anchor.y });
+    function result(point) {
+      const bounds = AtlasEditor.bounds([anchor, point]);
+      const values = AtlasEditor.inBox(galaxy, bounds);
+      return AtlasEditor.normalizeSelection(galaxy, append ? ids.concat(values) : values);
+    }
+    function restore() {
+      cancelAnimationFrame(frame);
+      if (!update) return;
+      update();
+      map.classList.remove("moving-star");
+      state.interaction = null;
+      editor.network.paint();
+      editor.hint();
+    }
+    return {
+      move(point) {
+        if (!update) {
+          state.interaction = { kind: "drag" };
+          map.classList.add("moving-star");
+          update = box ? overlay.box : overlay.dragGroup(ids);
+        }
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          if (box) {
+            update(AtlasEditor.bounds([anchor, point]));
+            editor.hint("框选 " + AtlasEditor.ids(result(point)).length + " 个星系 · Esc 取消");
+          } else {
+            const offset = delta(point), next = check(offset);
+            update(next);
+            editor.hint(next.error || "ΔX " + offset.x.toFixed(2) + "  ΔY " + offset.y.toFixed(2) + " " + next.warning);
+          }
+        });
+      },
+      end(point) {
+        restore();
+        if (galaxy !== editor.galaxy || revision !== editor.app.doc.revision || editor.signal.aborted) return;
+        if (box) {
+          const selection = result(point), mode = state.tool;
+          inspector.guard(() => editor.select(selection, mode));
+        } else inspector.guard(() => editor.execute({ type: "moveStars", ids, delta: delta(point) }));
+      },
+      cancel: restore,
+    };
+  }
   function beginDrag(event, anchor) {
     const target = event.target.closest(".node");
+    if (!state.space && (state.tool === "box" || (state.tool === "select" && event.shiftKey && !target)))
+      return groupGesture(anchor, true, event.shiftKey || (state.tool === "box" && state.extend));
     if (!target || state.tool !== "select" || state.space) return;
     const id = Number(target.dataset.id), original = position(id);
     const previous = state.selection;
+    if (previous?.type === "stars" && previous.ids.includes(id)) return groupGesture(anchor, false);
     let preview;
     const offset = point => ({
       x: original.x + (point.x - anchor.x),
@@ -105,7 +160,7 @@ AtlasEditor.interaction = function (editor) {
     cancelAnimationFrame(hoverFrame);
     if (state.tool === "add" || state.tool === "link") overlay.clear();
   });
-  function activate(target, point) {
+  function activate(target, point, shift) {
     const node = target.closest(".node"), line = target.closest(".route-hit");
     const id = node ? Number(node.dataset.id) : null;
     if (state.space || state.tool === "pan") return;
@@ -114,6 +169,13 @@ AtlasEditor.interaction = function (editor) {
     if (state.tool === "auto") {
       if (node) editor.network.origin(id);
       return;
+    }
+    if (state.tool === "box" || (state.tool === "select" && shift && node)) {
+      const chosen = new Set(AtlasEditor.ids(state.selection)), mode = state.tool;
+      if (node) {
+        if (!chosen.delete(id)) chosen.add(id);
+      } else if (!shift && !state.extend) chosen.clear();
+      return inspector.guard(() => editor.select(AtlasEditor.normalizeSelection(editor.galaxy, chosen), mode));
     }
     if (state.tool === "select") {
       const selection = node ? star(id) : line ? route(+line.dataset.a, +line.dataset.b) : null;
@@ -130,12 +192,12 @@ AtlasEditor.interaction = function (editor) {
       else editor.execute({ type: "addRoute", a: first, b: id });
     }
   }
-  map.addEventListener("click", event => activate(event.target, editor.viewport.point(event)));
+  map.addEventListener("click", event => activate(event.target, editor.viewport.point(event), event.shiftKey));
   map.addEventListener("keydown", event => {
     if (event.key !== "Enter" || !event.target.closest(".node")) return;
     event.preventDefault();
     event.stopPropagation();
-    activate(event.target);
+    activate(event.target, null, event.shiftKey);
   });
   function release() {
     state.space = false;
@@ -181,7 +243,7 @@ AtlasEditor.interaction = function (editor) {
       el(key === "y" || event.shiftKey ? "redo" : "undo").click();
       return;
     }
-    const tools = { v: "select", h: "pan", l: "link", s: "add", a: "auto", m: "measure" };
+    const tools = { v: "select", b: "box", h: "pan", l: "link", s: "add", a: "auto", m: "measure" };
     if (key === " " && !event.target.closest("a") &&
         (!event.target.closest("button") || event.target.closest("#tools"))) {
       state.space = true;
@@ -190,7 +252,7 @@ AtlasEditor.interaction = function (editor) {
     else if (key === "delete") el("remove").click();
     else if (key === "escape") inspector.guard(() => {
       if (state.panelTab === "network") editor.network.cancel();
-      else editor.tool("select");
+      else editor.select(null);
     });
     else if (key === "f") center();
     else if (key === "0") editor.viewport.fit();

@@ -125,7 +125,7 @@ AtlasEditor.createNetwork = function (editor) {
       startAuto(group.min, "repair", group.ids);
     });
     repair.disabled = true;
-    if (s.componentCount < 2) repair.hidden = true;
+    if (s.componentCount < 2 || state.selection?.type === "stars") repair.hidden = true;
     const bridges = e => pair(e) + " · " + e.smaller + " / " + e.larger;
     objects(summary, "关键航线", a.bridges, bridges);
     objects(summary, "关键星系", [...a.articulationPoints], id => name(id) + " · 分为 " + a.parts.get(id) + " 区");
@@ -186,7 +186,8 @@ AtlasEditor.createNetwork = function (editor) {
     if (checkedGraph === editor.galaxy) report(health);
     else button(checks, "检查星图", run);
     const automatic = section(panel, "自动连接", true);
-    button(automatic, "配置自动连接", () => editor.tool("auto"), "primary");
+    if (state.selection?.type === "stars") element(automatic, "p", "请先选择单个星系或清空多选。");
+    else button(automatic, "配置自动连接", () => editor.tool("auto"), "primary");
   }
 
   function submit(command) {
@@ -310,7 +311,7 @@ AtlasEditor.createNetwork = function (editor) {
 
   function removal(recommend = false) {
     const s = state.selection;
-    if (!s || state.tool !== "select") return;
+    if (!s || s.type === "stars" || !["select", "box", "pan"].includes(state.tool)) return;
     editor.tool("impact");
     const g = editor.galaxy, isStar = s.type === "star";
     const { groups, path } = isStar ? NetworkAnalysis.previewStarRemoval(g, s.id) :

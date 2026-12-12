@@ -26,6 +26,7 @@ Atlas.views.editor = function mount(app, signal) {
   function hint(message) {
     const instructions = {
       select: "点击选择 · 拖动星系移动 · 拖动空白平移",
+      box: "拖动框选 · Shift 追加 · 点星系切换成员 · V 移动整组",
       pan: "拖动平移星图 · 滚轮缩放",
       add: "点击地图空白处添加恒星系",
       auto: "选择作用范围后生成预览 · Esc 取消",
@@ -43,7 +44,9 @@ Atlas.views.editor = function mount(app, signal) {
       el(action).title = (action === "undo" ? "撤销 (Ctrl+Z)" : "重做 (Ctrl+Shift+Z)") +
         (entry ? " · " + entry.label : "");
     }
-    el("remove").disabled = !state.selection || state.tool !== "select";
+    el("remove").disabled = !state.selection || !["select", "box"].includes(state.tool);
+    el("auto").disabled = state.selection?.type === "stars";
+    el("extend").hidden = state.tool !== "box";
   }
   function openPanel(open) {
     state.inspectorOpen = open;
@@ -53,7 +56,8 @@ Atlas.views.editor = function mount(app, signal) {
   function refresh() {
     const s = state.selection;
     el("count").textContent = editor.galaxy.stars.length + " 个星系 · " + editor.galaxy.edges.length + " 条航线";
-    el("selection").textContent = !s ? "未选择" : s.type === "star" ? "已选择 1 个星系" : "已选择 1 条航线";
+    el("selection").textContent = !s ? "未选择" : s.type === "route" ? "已选择 1 条航线" :
+      "已选择 " + AtlasEditor.ids(s).length + " 个星系";
     for (const button of document.querySelectorAll("[data-tool]"))
       button.setAttribute("aria-pressed", String(state.tool === button.dataset.tool));
     map.dataset.mode = state.tool;
@@ -63,23 +67,25 @@ Atlas.views.editor = function mount(app, signal) {
     status();
     hint();
   }
-  function select(selection) {
+  function select(selection, mode = "select") {
     network.reset();
     network.tab(false);
     state.selection = selection;
     state.interaction = null;
-    state.tool = "select";
+    state.tool = mode;
     if (selection && !state.inspectorOpen) openPanel(true);
     refresh();
   }
   function tool(mode, start, configured = false) {
+    if (mode === "auto" && state.selection?.type === "stars") return hint("请先选择单个星系");
     network.reset();
     const special = ["auto", "measure", "impact"].includes(mode);
     network.tab(special);
     if (special) openPanel(true);
     if (mode === "auto" && !configured) network.initAuto(state.selection?.id);
     state.tool = mode;
-    if (!special || start !== undefined) state.selection = start === undefined ? null : star(start);
+    if (start !== undefined) state.selection = star(start);
+    else if (!special && !["select", "box", "pan"].includes(mode)) state.selection = null;
     state.interaction = mode === "link" && start !== undefined ? { kind: "link", id: start } : null;
     refresh();
   }
@@ -121,6 +127,10 @@ Atlas.views.editor = function mount(app, signal) {
     button.onclick = () => inspector.guard(() => tool(button.dataset.tool));
   for (const action of ["undo", "redo"])
     el(action).onclick = () => inspector.guard(() => execute(null, action));
+  el("extend").onclick = () => {
+    state.extend = !state.extend;
+    el("extend").setAttribute("aria-pressed", String(state.extend));
+  };
   el("remove").onclick = () => inspector.guard(inspector.remove);
   el("togglePanel").onclick = () => openPanel(!state.inspectorOpen);
   el("closePanel").onclick = () => openPanel(false);
