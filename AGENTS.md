@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+## GitHub Pages Compatibility (Mandatory)
+
+Every change must keep the full application deployable as a static GitHub Pages project site at `https://<owner>.github.io/<repository>/`. Changes that break this requirement must not be merged.
+
+- All user-facing features must work without a runtime backend, server-side routing, or directory listings. Resolve assets, templates, workers, and data URLs relative to the deployed project path.
+- The Pages build must publish the repository's top-level JSON saves from `save/` and generate `save/manifest.json`. Use this index for default loading and the built-in map library. With no explicit seed, load the first valid save in natural filename order or generate a map if none is usable.
+- Keep repository saves read-only. Preserve browser-local IndexedDB copies and JSON import and export for personal saves.
+- For changes affecting deployment, assets, routing, or saves, run `node scripts/build-pages.js <new-output-directory>` and serve the generated site under a project subpath. Verify affected features in a browser and test startup with both an empty index and a valid repository save.
+
 ## Project Structure
 
 Astral Atlas is a static browser app. All HTML, JavaScript, and CSS files live at the repository root. The app draws maps with SVG and shares `style.css` across pages.
