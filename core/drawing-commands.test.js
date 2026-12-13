@@ -72,7 +72,7 @@ test("独立创建多边形区域并查询成员", () => {
 
 test("没有编辑器时文档可生成、执行制图命令、撤销重做及往返 V3 和 V5", () => {
   const context = load(["../star-system", "../galaxy-generator", "map-history",
-    "map-validator", "map-format", "map-document"]);
+    "route-rules", "map-validator", "map-format", "map-document"]);
   const MapDocument = vm.runInContext("MapDocument", context);
   const doc = new MapDocument().createGenerated("AT-01", 3);
   const graph = doc.galaxy;

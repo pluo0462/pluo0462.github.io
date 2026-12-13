@@ -2,13 +2,13 @@ const MapCommands = (() => {
   // 在创建历史记录前校验整批变更，保留原边的方向和顺序供撤销使用。
   function editRoutes(galaxy, record, command) {
     const { byId, edges } = galaxy;
-    const { key, limit } = NetworkAnalysis;
+    const { key, maxAdditions } = RouteRules;
     const { before, after } = record;
     const { addEdges = [], removeEdges = [] } = command;
     const removing = command.type === "removeStarAndReconnect";
     const removed = removing ? command.id : null;
     if (removing && !byId.has(removed)) throw new Error("找不到该恒星系");
-    if (addEdges.length > limit) throw new Error("单次最多新增 " + limit + " 条航线");
+    if (addEdges.length > maxAdditions) throw new Error("单次最多新增 " + maxAdditions + " 条航线");
     const keys = new Set(edges.map(e => key(e.a, e.b)));
     const cuts = new Set();
     for (const { a, b } of removeEdges) {

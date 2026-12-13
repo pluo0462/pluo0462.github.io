@@ -24,7 +24,7 @@ AtlasEditor.createOverlay = function (editor) {
       active, endpoints, drawing: editor.app.doc.drawing, options: { interactive: true },
       onRoute(entry) {
         const { a, b, base, hit } = entry;
-        routes.set(Math.min(a, b) + ":" + Math.max(a, b), entry);
+        routes.set(RouteRules.key(a, b), entry);
         hit.onpointerenter = () => base.classList.add("hover");
         hit.onpointerleave = () => base.classList.remove("hover");
       },
@@ -32,7 +32,7 @@ AtlasEditor.createOverlay = function (editor) {
     for (const node of world.querySelectorAll(".node")) nodes.set(+node.dataset.id, node);
   }
   function route(a, b) {
-    return routes.get(Math.min(a, b) + ":" + Math.max(a, b));
+    return routes.get(RouteRules.key(a, b));
   }
   function mark(node, name) {
     node.classList.add(name);

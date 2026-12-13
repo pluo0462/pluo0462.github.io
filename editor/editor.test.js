@@ -10,7 +10,7 @@ const { SystemNode } = require("../star-system");
 const files = [
   "../star-system", "../galaxy-generator", "../core/spatial-geometry", "../core/map-selection", "../core/map-placement",
   "../core/map-commands", "../core/map-history",
-  "../core/drawing-geometry", "../core/drawing-commands", "../core/map-validator", "../core/map-format", "../core/map-document", "../files/map-io",
+  "../core/drawing-geometry", "../core/drawing-commands", "../core/route-rules", "../core/map-validator", "../core/map-format", "../core/map-document", "../files/map-io",
 ];
 const scripts = files.map(file => readFileSync(join(__dirname, file + ".js"), "utf8"));
 const { MapDocument, MapFormat, MapIO } = vm.runInNewContext(

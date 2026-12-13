@@ -4,14 +4,15 @@ const vm = require("node:vm");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { shortestPath } = require("../galaxy");
+const { key } = require("../core/route-rules");
 const net = require("../core/network-analysis");
 const files = ["star-system", "galaxy-generator", "core/spatial-geometry", "core/map-selection", "core/map-placement",
   "core/map-commands",
-  "core/map-history", "core/drawing-geometry", "core/drawing-commands", "core/map-validator", "core/map-format", "core/map-document"];
+  "core/map-history", "core/drawing-geometry", "core/drawing-commands", "core/route-rules", "core/map-validator", "core/map-format", "core/map-document"];
 const { MapDocument, indexGalaxy, MapFormat } = vm.runInNewContext(
   files.map(file => readFileSync(join(__dirname, "..", file + ".js"), "utf8")).join("\n") +
     "\n({MapDocument, indexGalaxy, MapFormat})",
-  { NetworkAnalysis: net, JSON, TextEncoder, Blob, structuredClone, crypto },
+  { JSON, TextEncoder, Blob, structuredClone, crypto },
 );
 function make(ids, pairs = []) {
   return indexGalaxy({
@@ -21,14 +22,18 @@ function make(ids, pairs = []) {
   });
 }
 const from = (g, id) => ({ ...g.byId.get(id).position, id });
-const shape = edges => Array.from(edges, e => net.key(e.a, e.b));
+const shape = edges => Array.from(edges, e => key(e.a, e.b));
 
 test("后台半径连线超限时只传回统计，保留准确的连通区域数和总距离", () => {
   let response;
   const self = { postMessage(value) { response = value; } };
-  vm.runInNewContext(readFileSync(join(__dirname, "network-worker.js"), "utf8"), {
-    self, importScripts() {}, NetworkAnalysis: net,
-  });
+  const context = vm.createContext({ self, importScripts(...urls) {
+    for (const url of urls) {
+      const file = join(__dirname, url.split("?")[0]);
+      vm.runInContext(readFileSync(file, "utf8"), context, { filename: file });
+    }
+  } });
+  vm.runInContext(readFileSync(join(__dirname, "network-worker.js"), "utf8"), context);
   const graph = make(Array.from({ length: 101 }, (_, i) => i));
   graph.width = 1100;
   function run(radius) {
@@ -85,7 +90,7 @@ test("默认星域的断开、最近替代、提交、一次撤销与文件往�
   assert.deepEqual(net.previewRouteRemoval(g, a, b).groups.map(z => z.ids.length), [44, 36]);
   const choices = net.suggestAlternatives(g, a, b);
   assert.equal(choices.length, 5);
-  assert.equal(shape(choices)[0], net.key(c, d));
+  assert.equal(shape(choices)[0], key(c, d));
   assert.equal(choices[0].d.toFixed(2), "90.61");
   assert.equal(shortestPath(g.neighbors, c, d).length - 1, 9);
   assert.equal(doc.exportJSON(), original);

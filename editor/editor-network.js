@@ -21,7 +21,7 @@ AtlasEditor.createNetwork = function (editor) {
     const graph = editor.galaxy;
     const revision = app.doc.revision;
     const note = element(target, "p", "正在计算…");
-    const job = worker = new Worker("editor/network-worker.js?v=4");
+    const job = worker = new Worker("editor/network-worker.js?v=5");
     job.onmessage = ({ data }) => {
       if (job !== worker || signal.aborted) return;
       stop();
@@ -221,9 +221,9 @@ AtlasEditor.createNetwork = function (editor) {
     preview({ ...base, addEdges: edges });
     if (!base.groups && edges.length) fitPreview(edges.flatMap(e => [e.a, e.b]));
     stats(parent, [["预计新增", count + " 条"], ["新增总长度", length.toFixed(2)], ["连通区域", before + " → " + regions]]);
-    if (count > NetworkAnalysis.limit) {
+    if (count > RouteRules.maxAdditions) {
       if (base.originId == null) editor.viewport.fit();
-      element(parent, "p", "超过单次 5000 条上限，请缩小范围或减少连接数量。", "notice");
+      element(parent, "p", "超过单次 " + RouteRules.maxAdditions + " 条上限，请缩小范围或减少连接数量。", "notice");
       return;
     }
     if (!count) {
@@ -319,7 +319,7 @@ AtlasEditor.createNetwork = function (editor) {
     const { groups, path } = isStar ? NetworkAnalysis.previewStarRemoval(g, s.id) :
       NetworkAnalysis.previewRouteRemoval(g, s.a, s.b);
     const removeEdges = isStar ? g.neighbors[s.id].map(b => ({ a: s.id, b })) : [s];
-    const base = { removeEdges, cutKeys: new Set(removeEdges.map(e => NetworkAnalysis.key(e.a, e.b))),
+    const base = { removeEdges, cutKeys: new Set(removeEdges.map(e => RouteRules.key(e.a, e.b))),
       removeStarId: isStar ? s.id : null, path, groups: groups.length > 1 ? groups : null };
     preview(base);
     if (base.groups) fitPreview(groups.flatMap(group => group.ids).concat(isStar ? [s.id] : []));

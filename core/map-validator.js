@@ -132,7 +132,7 @@ function validateMapFile(data) {
   const edges = galaxy.edges.map((edge, i) => {
     const a = edge?.a, b = edge?.b;
     check(ids.has(a) && ids.has(b) && a !== b, "第 " + (i + 1) + " 条航线端点无效");
-    const key = Math.min(a, b) + ":" + Math.max(a, b);
+    const key = RouteRules.key(a, b);
     check(!pairs.has(key), "存在重复航线");
     pairs.add(key);
     return { a, b };

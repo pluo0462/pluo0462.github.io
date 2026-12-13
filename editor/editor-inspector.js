@@ -286,7 +286,7 @@ AtlasEditor.createInspector = function (editor) {
       button(panel, "删除恒星系", () => guard(remove), "danger");
     } else {
       title.textContent = "航线属性";
-      const bridge = analysis.bridgeByKey.get(NetworkAnalysis.key(s.a, s.b));
+      const bridge = analysis.bridgeByKey.get(RouteRules.key(s.a, s.b));
       stats(panel, [
         ["端点 A", name(s.a)], ["端点 B", name(s.b)],
         ["航线距离", distance(node(s.a).position, node(s.b).position).toFixed(2)],

@@ -8,13 +8,34 @@ const vm = require("node:vm");
 const context = vm.createContext({ crypto, structuredClone, TextEncoder });
 for (const file of [
   "star-system", "galaxy-generator", "galaxy", "core/spatial-geometry", "core/map-selection",
-  "core/map-placement", "core/network-analysis", "core/drawing-geometry", "core/drawing-commands",
-  "core/map-commands", "core/map-history", "core/map-validator", "core/map-format", "core/map-document",
+  "core/map-placement", "core/drawing-geometry", "core/drawing-commands",
+  "core/route-rules", "core/map-commands", "core/map-history", "core/map-validator", "core/map-format", "core/map-document",
 ]) {
   const filename = join(__dirname, "..", file + ".js");
   vm.runInContext(readFileSync(filename, "utf8"), context, { filename });
 }
 const { MapDocument, MapSelection, Drawing } = vm.runInContext("({ MapDocument, MapSelection, Drawing })", context);
+
+test("批量航线命令无需网络分析，反向删除后撤销恢复原始方向和顺序", () => {
+  const data = JSON.parse(new MapDocument().createGenerated("AT-01", 8).exportJSON());
+  data.galaxy.edges = [{ a: 0, b: 1 }, { a: 7, b: 2 }, { a: 3, b: 4 }];
+  const doc = new MapDocument().importJSON(data);
+  const original = doc.exportJSON();
+  const reverse = { a: 2, b: 7 };
+  const add = addEdges => doc.execute({ type: "editRoutes", addEdges });
+  assert.throws(() => add([reverse]), /重复航线/);
+  assert.throws(() => add(Array(5001).fill(reverse)), /单次最多新增 5000 条航线/);
+  assert.equal(doc.exportJSON(), original);
+  doc.execute({ type: "editRoutes", removeEdges: [reverse] });
+  const removed = doc.exportJSON();
+  assert.deepEqual(JSON.parse(removed).galaxy.edges, [{ a: 0, b: 1 }, { a: 3, b: 4 }]);
+  doc.undo();
+  assert.equal(doc.exportJSON(), original);
+  doc.redo();
+  assert.equal(doc.exportJSON(), removed);
+  data.galaxy.edges.push(reverse);
+  assert.throws(() => new MapDocument().importJSON(data), /重复航线/);
+});
 
 test("星图改名与天体编辑共用自动名称冲突检查", () => {
   const doc = new MapDocument().createGenerated("AT-01", 1);

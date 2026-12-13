@@ -2,10 +2,9 @@
 const NetworkAnalysis = (() => {
   const cache = new WeakMap();
   const shortest = typeof module === "undefined" ? shortestPath : require("../galaxy").shortestPath;
-  const key = (a, b) => Math.min(a, b) + ":" + Math.max(a, b);
+  const { key } = typeof module === "undefined" ? RouteRules : require("./route-rules");
   const compare = (a, b) => a.d - b.d || a.a - b.a || a.b - b.b;
   const distance = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-  const limit = 5000;
   function edge(g, a, b) {
     return { a: Math.min(a, b), b: Math.max(a, b), d: distance(g.byId.get(a).position, g.byId.get(b).position) };
   }
@@ -229,7 +228,7 @@ const NetworkAnalysis = (() => {
     const length = path?.slice(1).reduce((sum, id, i) => sum + edge(g, path[i], id).d, 0);
     return { dx: to.x - from.x, dy: to.y - from.y, d: distance(from, to), path, length };
   }
-  return { key, limit, analyze, suggestAlternatives, suggestConnections, checkHealth, measure,
+  return { analyze, suggestAlternatives, suggestConnections, checkHealth, measure,
     previewRouteRemoval: removal, previewStarRemoval: (g, id) => removal(g, id),
     reconnect: (g, id) => spanning(g, removal(g, id).groups) };
 })();

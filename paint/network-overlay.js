@@ -34,7 +34,7 @@ AtlasEditor.createNetworkOverlay = function (editor) {
         ring(parent, id, color, 9);
         for (const b of editor.galaxy.neighbors[id])
           if (b > id && b !== state.preview?.removeStarId &&
-              !state.preview?.cutKeys?.has(NetworkAnalysis.key(id, b))) edges.push({ a: id, b });
+              !state.preview?.cutKeys?.has(RouteRules.key(id, b))) edges.push({ a: id, b });
       }
       path(parent, edges, color);
     });
@@ -59,12 +59,12 @@ AtlasEditor.createNetworkOverlay = function (editor) {
       node.classList.toggle("dim", Boolean(region && analysis.componentById.get(id) !== focused));
     for (const { base, a, b } of overlay.routes.values()) {
       base.classList.toggle("dim", Boolean(region && analysis.componentById.get(a) !== focused));
-      base.classList.toggle("cut", Boolean(p?.cutKeys?.has(NetworkAnalysis.key(a, b))));
+      base.classList.toggle("cut", Boolean(p?.cutKeys?.has(RouteRules.key(a, b))));
     }
     if (region) groups(layer, [region]);
     else if (layers.has("regions") && !p?.groups) groups(layer, analysis.components);
     if (layers.has("bridges")) path(layer, analysis.bridges.filter(e =>
-      !p?.cutKeys?.has(NetworkAnalysis.key(e.a, e.b)) &&
+      !p?.cutKeys?.has(RouteRules.key(e.a, e.b)) &&
       (!region || analysis.componentById.get(e.a) === focused)), "#f2c78c");
     if (layers.has("points")) for (const id of analysis.articulationPoints) {
       const { x, y } = position(id);

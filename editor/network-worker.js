@@ -1,5 +1,5 @@
 // 只传输拓扑和坐标，大范围计算可直接终止，不阻塞平移与缩放。
-importScripts("../galaxy.js", "../core/network-analysis.js?v=4");
+importScripts("../galaxy.js", "../core/route-rules.js", "../core/network-analysis.js?v=5");
 
 self.onmessage = ({ data: { graph, task, args } }) => {
   const { stars, edges } = graph;
@@ -34,13 +34,13 @@ self.onmessage = ({ data: { graph, task, args } }) => {
       count++;
       length += edge.d;
       merge(edge);
-      if (count <= NetworkAnalysis.limit) candidates.push(edge);
+      if (count <= RouteRules.maxAdditions) candidates.push(edge);
     }
     const result = task === "suggestConnections" ?
       NetworkAnalysis.suggestConnections(graph, args[0], collect) :
       NetworkAnalysis.reconnect(graph, args[0]);
     result.forEach(collect);
-    if (count > NetworkAnalysis.limit) candidates.length = 0;
+    if (count > RouteRules.maxAdditions) candidates.length = 0;
     else candidates.sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b);
     self.postMessage({
       edges: candidates, count, regions, length,

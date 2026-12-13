@@ -1,6 +1,6 @@
 # Astral Atlas 逐文件职责、耦合与函数复用报告
 
-> **前六期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
+> **前七期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
 
 | 原有职责 | 当前入口 | 验证 |
 |---|---|---|
@@ -13,8 +13,9 @@
 | 下载、本机副本和内置图读取 | [MapIO](files/map-io.js) 提供 snapshot、readBuiltin。文件菜单负责导出确认 | [文件流程测试](files/map-io.test.js) |
 | 按 ID 查找和创建 HTML 元素 | [AtlasUI.el 和 element](ui/dom.js) 供各视图、编辑器、叠层及文件菜单共用。创建元素时父节点为首参 | [DOM 测试](ui/dom.test.js) |
 | 操作按钮、提交按钮和统计列表 | [AtlasUI.button、submit 和 stats](ui/controls.js) 依赖 ui/dom.js。存档库通过提交按钮的 value 传递操作与条目索引 | [控件测试](ui/controls.test.js) |
+| 无向航线键和批量新增上限 | [RouteRules](core/route-rules.js) 提供 key 和 maxAdditions。只对键排序，保留原始端点和边顺序 | [键测试](core/route-rules.test.js)、[命令回放](core/map-commands.test.js)、[Worker 测试](editor/network-analysis.test.js) |
 
-[MapDocument](core/map-document.js#L103) 无需加载编辑器、文件层或 UI。工作流覆盖 15 个 Node 测试文件。
+[MapDocument](core/map-document.js#L103) 无需加载网络分析、编辑器、文件层或 UI。工作流覆盖 16 个 Node 测试文件。
 
 基线为 `c13e9be`。本文是[架构与改进报告](code-structure-report.md)的配套索引。上篇记录了存档问题的复现步骤和生成耗时，本篇用于定位实现、评估修改范围和选择回归测试。
 
@@ -243,7 +244,7 @@
 | [`systemRandom`](star-system.js#L2) | 12 | 5 | 基于种子和用途键创建随机序列，影响档案、轨道与纹理。 | [star-system](star-system.js#L16) ×5、[system-profile](system-profile.js#L43) ×4、[body-art](paint/body-art.js#L8) ×1、[star-art](paint/star-art.js#L25) ×1、[system-map](paint/system-map.js#L22) ×1 |
 | [`AtlasEditor.star`](core/map-selection.js#L2) | 11 | 8 | 构造单星选区对象，允许编号 0。 | [editor-commands](core/map-commands.js#L102) ×2、[editor-interaction](editor/editor-interaction.js#L96) ×2、[editor-network](editor/editor-network.js#L74) ×2、[editor-inspector](editor/editor-inspector.js#L303) ×1、[editor-search](editor/editor-search.js#L20) ×1、[editor-selection](core/map-selection.js#L21) ×1、[editor](editor/editor.js#L92) ×1、[system-editor](system-editor.js#L285) ×1 |
 | [`AtlasEditor.distance`](core/spatial-geometry.js#L2) | 9 | 7 | 计算地图坐标的欧氏距离，用于位置检查、拖动与测距。 | [editor-commands](core/map-placement.js#L15) ×2、[editor-inspector](editor/editor-inspector.js#L280) ×2、[drawing-interaction](editor/drawing-interaction.js#L31) ×1、[editor-measure](editor/editor-measure.js#L20) ×1、[editor-selection](core/map-placement.js#L52) ×1、[editor-overlay](paint/editor-overlay.js#L45) ×1、[network-overlay](paint/network-overlay.js#L50) ×1 |
-| [`NetworkAnalysis.key`](core/network-analysis.js#L5) | 9 | 4 | 将无向边规范化为较小编号与较大编号组成的键。 | [editor-commands](core/map-commands.js#L12) ×4、[network-overlay](paint/network-overlay.js#L37) ×3、[editor-inspector](editor/editor-inspector.js#L289) ×1、[editor-network](editor/editor-network.js#L322) ×1 |
+| [`NetworkAnalysis.key`](core/route-rules.js#L5) | 9 | 4 | 将无向边规范化为较小编号与较大编号组成的键。 | [editor-commands](core/map-commands.js#L12) ×4、[network-overlay](paint/network-overlay.js#L37) ×3、[editor-inspector](editor/editor-inspector.js#L289) ×1、[editor-network](editor/editor-network.js#L322) ×1 |
 | [`AtlasEditor.ids`](core/map-selection.js#L10) | 6 | 4 | 从单选或多选取出星系编号，其他类型返回空数组。 | [editor-interaction](editor/editor-interaction.js#L25) ×3、[drawing-inspector](editor/drawing-inspector.js#L275) ×1、[editor-drawing](editor/editor-drawing.js#L107) ×1、[editor](editor/editor.js#L64) ×1 |
 | [`clampOrbit`](star-system.js#L96) | 6 | 3 | 将轨道值限制在给定边界。 | [system-interaction](system-interaction.js#L14) ×4、[star-system](star-system.js#L113) ×1、[system-editor](system-editor.js#L201) ×1 |
 | [`AtlasEditor.route`](core/map-selection.js#L6) | 5 | 4 | 构造有序端点的航线选区。 | [editor-commands](core/map-commands.js#L38) ×2、[editor-inspector](editor/editor-inspector.js#L279) ×1、[editor-interaction](editor/editor-interaction.js#L185) ×1、[editor-network](editor/editor-network.js#L74) ×1 |
@@ -251,7 +252,7 @@
 | [`orbitNumber`](star-system.js#L149) | 5 | 4 | 生成轨道序号，影响自动命名及重名校验。 | [system-profile](system-profile.js#L158) ×2、[map-validator](core/map-validator.js#L43) ×1、[star-system](star-system.js#L62) ×1、[system-editor](system-editor.js#L158) ×1 |
 | [`orbitGaps`](star-system.js#L56) | 5 | 3 | 枚举可放置天体的轨道间隙。 | [star-system](star-system.js#L41) ×3、[system-editor](system-editor.js#L114) ×1、[system-profile](system-profile.js#L141) ×1 |
 | [`fitsGap`](star-system.js#L75) | 5 | 3 | 判断指定轨道或环带能否放入间隙。 | [star-system](star-system.js#L125) ×2、[system-editor](system-editor.js#L117) ×2、[system-profile](system-profile.js#L141) ×1 |
-| [`NetworkAnalysis.analyze`](core/network-analysis.js#L35) | 4 | 4 | 共享连通性与关键节点分析结果。图对象身份决定缓存命中。 | [editor-inspector](editor/editor-inspector.js#L236) ×1、[editor-network](editor/editor-network.js#L7) ×1、[editor-selection](editor/editor-selection.js#L15) ×1、[network-overlay](paint/network-overlay.js#L56) ×1 |
+| [`NetworkAnalysis.analyze`](core/network-analysis.js#L34) | 4 | 4 | 共享连通性与关键节点分析结果。图对象身份决定缓存命中。 | [editor-inspector](editor/editor-inspector.js#L236) ×1、[editor-network](editor/editor-network.js#L7) ×1、[editor-selection](editor/editor-selection.js#L15) ×1、[network-overlay](paint/network-overlay.js#L56) ×1 |
 | [`AtlasEditor.bounds`](core/spatial-geometry.js#L6) | 4 | 3 | 计算点集外接矩形，框选与区域成员共用。 | [editor-interaction](editor/editor-interaction.js#L30) ×2、[drawing-geometry](core/drawing-geometry.js#L104) ×1、[editor-inspector](editor/editor-inspector.js#L162) ×1 |
 | [`AtlasEditor.normalizeSelection`](core/map-selection.js#L16) | 4 | 3 | 去重、过滤无效编号、排序并归一为单选、多选或空。 | [editor-interaction](editor/editor-interaction.js#L32) ×2、[drawing-inspector](editor/drawing-inspector.js#L218) ×1、[editor-selection](core/map-commands.js#L162) ×1 |
 | [`AtlasEditor.prepareMove`](core/map-placement.js#L23) | 3 | 3 | 预建空间索引并返回整组移动检查函数。 | [editor-inspector](editor/editor-inspector.js#L184) ×1、[editor-interaction](editor/editor-interaction.js#L26) ×1、[editor-selection](core/map-commands.js#L134) ×1 |
@@ -318,7 +319,7 @@
 |---|---|---|---|
 | 1 | 自动天体名称参与显示与唯一性校验。[普通星系改名](core/map-commands.js#L115) 可能绕过 [天体校验](core/map-validator.js#L43)。 | 先提取最终显示名称和重名检查，让 updateStar、updateSystem 与导入使用同一规则。 | 复现上篇 New I 案例。失败时历史、实体不变，修正后能存取。 |
 | 2 | 下载请求和保存状态相互绑定。文件下载、本机快照与编辑前预检各自计算体积。 | 分开构造可写入内容、发起下载、确认保存三个步骤。一次操作共享相同的序列化结果与修订号。 | 测取消后再次替换、大小临界值、跨标签冲突、中文 JSON 往返。 |
-| 3 | 无向边键在 [网络分析](core/network-analysis.js#L5)、[校验器](core/map-validator.js#L135) 和 [编辑叠层](paint/editor-overlay.js#L27) 重复。 | 提取没有 DOM 或图算法依赖的边键函数。避免让迁移页为了一个键引入整个分析模块。 | a–b 与 b–a 键一致，重复边被拒绝，原始边顺序可撤销恢复。 |
+| 3 | 无向边键在 [网络分析](core/network-analysis.js#L5)、[校验器](core/map-validator.js#L135) 和 [编辑叠层](paint/editor-overlay.js#L27) 重复。 | 第七期已提取 [RouteRules.key](core/route-rules.js#L5)，迁移页只加载航线规则。 | a–b 与 b–a 键一致，重复边被拒绝，原始边顺序可撤销恢复。 |
 | 4 | element、button、stats 的调用分别集中于四个面板文件。调用时目前需要先拿到 inspector。 | 先将无状态的 element、button 提取到编辑器 UI 工具，stats 显式传入容器。guard、confirm 仍保留与草稿及模态框相关的上下文。 | 属性、制图、测量、网络面板均能创建、确认及取消操作，按钮不会意外提交表单。 |
 | 5 | 框选和区域成员已共享 SpatialGeometry。 [视口定位](paint/map-viewport.js#L99) 也单独扫描边界。 | 已移除编辑器旧入口。视口单点缩放和空数组处理继续由视口负责。 | 测空集、反向框选、边界点、凹区域和单点定位。 |
 | 6 | [默认加载](files/map-io.js#L44) 和 [存档库](files/save-library.js#L129) 各自拼接内置文件 URL、请求并检查体积。 | 复用单文件读取函数。默认入口继续跳过坏文件，用户点选时仍显示具体失败原因。 | 项目子路径下验证含空格、中文、百分号的名称，损坏文件、空索引、有效后备和显式种子。 |

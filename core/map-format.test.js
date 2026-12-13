@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 function fixture() {
   const context = vm.createContext({ crypto, structuredClone, TextEncoder });
-  for (const file of ["drawing-commands", "map-validator", "map-format", "map-history", "map-document"]) {
+  for (const file of ["drawing-commands", "route-rules", "map-validator", "map-format", "map-history", "map-document"]) {
     const filename = join(__dirname, file + ".js");
     vm.runInContext(readFileSync(filename, "utf8"), context, { filename });
   }
