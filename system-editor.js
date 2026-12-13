@@ -332,14 +332,14 @@ function createSystemEditor(app, signal, view) {
     refresh(view.profile.bodies[view.selected + 1] ?? view.profile.bodies[view.selected - 1]);
   };
 
-  async function guard(action, exporting) {
+  async function guard(action, operation = "") {
     if (drag.active) return;
     if (!pending()) {
-      if (draft && !exporting) discard();
+      if (draft && !operation) discard();
       return action();
     }
-    const choices = [["discard", exporting ? "放弃修改后导出" : "放弃修改", "danger"]];
-    if (check()) choices.push(["apply", exporting ? "应用后导出" : "应用修改"]);
+    const choices = [["discard", "放弃修改" + (operation && "后" + operation), "danger"]];
+    if (check()) choices.push(["apply", operation ? "应用后" + operation : "应用修改"]);
     const answer = await fileDialog(app, "恒星系修改尚未应用", {
       message: $("systemError").textContent + "取消可继续编辑当前草稿。",
       choices,

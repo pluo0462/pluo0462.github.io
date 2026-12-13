@@ -134,10 +134,8 @@ AtlasEditor.drawingInteraction = function (ctx) {
     };
   }
   function key(e, k) {
-    if (e.ctrlKey || e.metaKey) {
-      if (e.shiftKey && k === "e") inspector.guard(ctx.exportMap);
-      else return false;
-    } else if (k === "g") {
+    if (e.ctrlKey || e.metaKey) return false;
+    if (k === "g") {
       const field = e.shiftKey ? "snap" : "visible";
       ui.grid[field] = !ui.grid[field];
       ctx.grid();

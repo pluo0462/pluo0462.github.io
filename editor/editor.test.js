@@ -472,7 +472,7 @@ test("默认入口刷新继续查找存档，空目录随机生成，显式种�
   assert.equal(calls, 3);
 });
 
-test("刷新提示仅在未导出或有草稿时触发", async () => {
+test("刷新提示保护未保存修改、草稿和写入中的副本", async () => {
   const events = new EventTarget();
   const app = {
     loadTemplates() {},
@@ -492,6 +492,9 @@ test("刷新提示仅在未导出或有草稿时触发", async () => {
     return event.defaultPrevented && event.returnValue;
   }
   assert.equal(warned(), false);
+  app.saving = true;
+  assert.equal(warned(), true);
+  app.saving = false;
   app.pending = true;
   assert.equal(warned(), true);
   app.pending = false;

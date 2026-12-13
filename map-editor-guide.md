@@ -4,8 +4,8 @@
 本指南按操作步骤中英对照。**粗体中文**对应实际界面，箭头表示依次点击。  
 Each step appears in Chinese and English. **Bold Chinese labels** match the interface. Follow the arrows in order.
 
-**离开前请保存。** 先应用属性修改，再按 `Ctrl+S` 导出 JSON 并检查下载文件，或在存档库保存副本。刷新页面或再次打开原链接可能丢失修改。  
-**Save before leaving.** Apply pending edits, then press `Ctrl+S` to export JSON and check your downloads, or save a copy in the browser library. Reloading the page or reopening the original link can lose your work.
+**离开前请保存。** 按 `Ctrl+S` 保存本机副本，按 `Ctrl+Shift+E` 导出 JSON。仅当有未保存修改时才需要确认已取得文件。下载取消时选「尚未保存」。<br>
+**Save before leaving.** Press `Ctrl+S` to save in this browser or `Ctrl+Shift+E` to export JSON. For unsaved edits, confirm only after checking the file. Choose **尚未保存** if the download was cancelled.
 
 [快速上手 Quick start](#start) · [文件 Files](#files) · [地图操作 Navigation](#view) · [星系与航线 Systems and routes](#stars) · [批量编辑 Groups](#groups) · [网络 Network](#network) · [制图 Cartography](#drawing) · [图片导出 Export](#export) · [排错 Troubleshooting](#help)
 
@@ -25,7 +25,7 @@ Choose **星图编辑** at the top right of the home page. To run locally, use t
 | 3 | 留白设为 20，检查额外包含的星系。命名为「苍海联邦」，选择蓝色填充，点击 **创建区域**。 | Set padding to 20 and check for extra systems inside the outline. Name it “Azure Federation”, choose a blue fill and click **创建区域**. |
 | 4 | 切回 **属性**，按 `V` 选中区内一颗星系。点击 **创建绑定文字**，输入「联邦首都」，点击 **创建文字**。 | Return to **属性**, press `V` and select a system inside the region. Choose **创建绑定文字**, enter “Federal capital” and click **创建文字**. |
 | 5 | 回到 **属性**，拖动首都。文字应跟随星系，边界保持不动。按 `Ctrl+Z` 撤销这次移动。 | Back in **属性**, drag the capital. Its label follows while the border stays put. Press `Ctrl+Z` to undo the move. |
-| 6 | 打开 **银河系全图** 检查效果。按 `Ctrl+S` 保存 JSON，再从 **文件 → 导出星图图片** 导出 PNG。 | Review the map in **银河系全图**. Save JSON with `Ctrl+S`, then export a PNG through **文件 → 导出星图图片**. |
+| 6 | 打开 **银河系全图** 检查效果。按 `Ctrl+Shift+E` 保存 JSON，再从 **文件 → 导出星图图片** 导出 PNG。 | Review the map in **银河系全图**. Save JSON with `Ctrl+Shift+E`, then export a PNG through **文件 → 导出星图图片**. |
 
 <a id="files"></a>
 
@@ -39,15 +39,17 @@ The four tabs share the current map within the page. **银河系全图** shows t
 | **新建空白星图** | 从空白画布开始，默认 960 × 610。按 `S` 放置第一颗星系。 | Start with an empty canvas, 960 × 610 by default. Press `S` to place the first system. |
 | **生成新星域** | 输入种子和 1–1000 个星系。相同参数可重现初始布局，手动修改需从存档恢复。 | Enter a seed and 1–1,000 systems. The same inputs reproduce the starting layout. Load a save to recover edits. |
 | **地图属性** | 修改地图名称和说明。 | Edit the map name and description. |
-| **导出 JSON** · `Ctrl+S` | 下载可继续编辑的文件，适合备份、分享和跨设备使用。 | Download an editable file for backups, sharing or transfer to another device. |
+| **保存本机副本** · `Ctrl+S` | 首次命名，之后更新当前副本。 | Name the first copy, then update it in place. |
+| **另存为** · `Ctrl+Shift+S` | 新建并切换到独立副本。 | Create a new copy and switch to it. |
+| **导出 JSON** · `Ctrl+Shift+E` | 下载可继续编辑的文件，适合备份、分享和跨设备使用。 | Download an editable file for backups, sharing or transfer to another device. |
 | **导入 JSON** · `Ctrl+O` | 选文件，检查预览，再点 **载入星图**。 | Choose a file, review the preview and click **载入星图** to load it. |
 | **存档库** | 在当前浏览器保存、打开、复制、覆盖、下载或删除本机副本。 | Save, open, duplicate, overwrite, download or delete local copies in this browser. |
 | **导出星图图片** | 生成展示用 PNG 或 SVG。保留 JSON 以便以后继续编辑。 | Create a PNG or SVG for display. Keep the JSON for future editing. |
 
 ### 本机存档 · Browser library
 
-1. **文件 → 存档库 → 另存当前星图 → 保存副本**。后续修改需要再次保存，更新已有副本时选 **覆盖**。  
-   Follow the path above to save a new copy. Save again after further edits. Choose **覆盖** to overwrite an existing copy.
+1. **文件 → 保存本机副本**。再次按 `Ctrl+S` 更新当前副本。另存为、打开或确认覆盖其他副本后，保存目标随之切换。悬停在状态文字上可查看目标。<br>
+   Press `Ctrl+S` again to update the current copy. Save As, opening a copy or confirming an overwrite changes the save target. Hover over the status to check it.
 2. 恢复时进入 **存档库 → 本机副本**，找到目标，点击 **打开 → 确认载入**。内置地图只读，可另存副本。  
    In **存档库 → 本机副本**, find the copy and choose **打开 → 确认载入**. Built-in maps are read-only. Save a separate copy to keep changes.
 3. 本机副本保存在浏览器的站点数据中。更换浏览器、域名或端口可能看不到原副本，清除站点数据会删除它们。重要地图请另存 JSON。  
@@ -80,7 +82,7 @@ Use shortcuts with the canvas active. Leave text fields and dialogs first. On Ma
 | `Delete` / `Esc` | 删除所选 / 取消操作 | Delete selection / cancel operation |
 | `Ctrl+Z` | 撤销 | Undo |
 | `Ctrl+Shift+Z` / `Ctrl+Y` | 重做 | Redo |
-| `Ctrl+Shift+E` | 导出星图图片 | Export map image |
+| `Ctrl+Shift+E` | 导出 JSON | Export JSON |
 
 最多保留最近 50 次编辑。一次拖动或批量应用算一步。撤销后提交新修改会清空重做记录。  
 History retains up to 50 edits. Each drag or batch application counts as one step. A new edit after undo clears redo history.
@@ -187,8 +189,8 @@ Use 3–1,000 distinct points inside the map to enclose a nonzero area. Concave 
 
 ### 7.4 网格与吸附 · Grid and snapping
 
-在 **制图 → 网格与导出** 设置间距（1–1,000，默认 20）、主网格、坐标数字、颜色和不透明度。按 `G` 显示网格，`Shift+G` 独立开关吸附，按住 `Alt` 暂停吸附。  
-In **制图 → 网格与导出**, set spacing (1–1,000, default 20), major lines, coordinate numbers, color and opacity. Press `G` to toggle the grid, `Shift+G` to toggle snapping independently and hold `Alt` to bypass snapping.
+在 **制图 → 网格设置** 设置间距（1–1,000，默认 20）、主网格、坐标数字、颜色和不透明度。按 `G` 显示网格，`Shift+G` 独立开关吸附，按住 `Alt` 暂停吸附。<br>
+In **制图 → 网格设置**, set spacing (1–1,000, default 20), major lines, coordinate numbers, color and opacity. Press `G` to toggle the grid, `Shift+G` to toggle snapping independently and hold `Alt` to bypass snapping.
 
 吸附适用于文字和多边形顶点。整体移动区域以首顶点为准。星系、框选、连线、测距及手动输入的坐标不受影响。网格设置只在当前会话保留。  
 Snapping affects text and polygon vertices. Whole regions snap by their first vertex. Systems, selection boxes, routes, measurements and typed coordinates remain unaffected. Grid preferences last for the current session.
@@ -197,8 +199,8 @@ Snapping affects text and polygon vertices. Whole regions snap by their first ve
 
 ## 8. 导出星图图片 · Export a map image
 
-1. 应用修改。导出局部图时先平移、缩放到所需构图。在编辑器按 `Ctrl+Shift+E` 或点击 **文件 → 导出星图图片**。  
-   Apply edits first. For a close-up, pan and zoom to frame the image. In the editor press `Ctrl+Shift+E` or choose **文件 → 导出星图图片**.
+1. 应用修改。导出局部图时先平移、缩放到所需构图。点击 **文件 → 导出星图图片**。<br>
+   Apply edits first. For a close-up, pan and zoom to frame the image. Choose **文件 → 导出星图图片**.
 2. **完整星图** 使用地图原始范围。**当前视野** 保留打开窗口时的画布构图和宽高比，1× 对应画布的 CSS 像素尺寸。  
    **完整星图** uses the full map bounds. **当前视野** preserves the framing and aspect ratio at the time the dialog opens. At 1× it uses the canvas size in CSS pixels.
 3. 选择 **PNG** 或 **SVG**。PNG 适合分享和印刷。SVG 可缩放并保留可编辑文字，接收设备字体不同可能导致字形差异。  

@@ -264,7 +264,6 @@ AtlasEditor.drawingInspector = function (ctx) {
     option(colors, "颜色", "color", "color");
     option(colors, "不透明度 0–1", "opacity", "number", 0, 1);
     action(parent, "恢复默认", () => { ui.grid = MapGrid.defaults(); ctx.grid(); render(); });
-    action(parent, "导出星图图片", ctx.exportMap, "primary");
   }
   return () => {
     panel.replaceChildren();
@@ -280,6 +279,6 @@ AtlasEditor.drawingInspector = function (ctx) {
     if (ui.draft || object()) properties(current, ui.draft ?? object());
     else add(current, "p", "选择文字或区域进行编辑，双击区域调整顶点。");
     layers(section("图层与对象"));
-    gridOptions(section("网格与导出"));
+    gridOptions(section("网格设置"));
   };
 };

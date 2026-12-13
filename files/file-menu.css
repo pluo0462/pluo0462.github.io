@@ -18,7 +18,9 @@ header strong { white-space: nowrap; }
   position: absolute;
   left: 0;
   top: calc(100% + 7px);
-  width: 214px;
+  width: min(260px, 94vw);
+  max-height: 80vh;
+  overflow-y: auto;
   border: 1px solid #384749;
   border-radius: 9px;
   padding: 6px;
@@ -34,12 +36,16 @@ header strong { white-space: nowrap; }
   background: transparent;
   padding: 10px;
 }
+#saveTarget { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#files kbd { flex-shrink: 0; margin-left: 8px; }
 #files button:hover, #files button:focus-visible { background: #1e3933; color: var(--mint); }
 #files hr { border: 0; border-top: 1px solid var(--line); }
 kbd { color: #a1b3b2; font-size: 12px; }
 #identity { display: flex; min-width: 0; gap: 8px; align-items: center; font-size: 14px; }
 #mapName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #docStatus { color: #f2c78c; font-size: 12px; white-space: nowrap; }
+#docStatus[data-state="saving"] { color: #8ecaf8; }
+#docStatus[data-state="saved"] { color: var(--mint); }
 #fileDialog, #exportPrompt {
   width: min(430px, 94vw);
   background: #111a1d;

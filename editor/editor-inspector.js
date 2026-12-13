@@ -128,14 +128,14 @@ AtlasEditor.createInspector = function (editor) {
     render();
     editor.status();
   }
-  function guard(action, exporting = false) {
+  function guard(action, operation = "") {
     if (modal.open || state.interaction?.kind === "drag") return;
-    if (editor.drawing.pending) return editor.drawing.guard(action);
+    if (editor.drawing.pending) return editor.drawing.guard(action, operation);
     if (!state.draft) return action();
     confirm("当前属性尚未应用", [], [
-      [exporting ? "取消" : "继续编辑"],
-      [exporting ? "放弃修改后导出" : "放弃修改", () => { discard(); action(); }],
-      [exporting ? "应用后导出" : "应用修改", () => {
+      [operation ? "取消" : "继续编辑"],
+      ["放弃修改" + (operation && "后" + operation), () => { discard(); action(); }],
+      [operation ? "应用后" + operation : "应用修改", () => {
         editor.openPanel(true);
         if (fields.form.reportValidity()) applyDraft(action);
       }, "primary"],

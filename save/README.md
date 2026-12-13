@@ -8,5 +8,5 @@
 - 本地运行 `python -m http.server 8000 --bind 127.0.0.1`，保留仓库中 `manifest.json` 的 `"source": "directory"` 配置。每次启动会重新扫描目录。请勿在此目录放置 index.html，它会遮挡目录列表。
 - GitHub Pages 首次部署时，在仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。推送到默认分支后，工作流自动在发布目录生成 `manifest.json`，例如 `{"files":["01-主星图.json"]}`，无需手动维护。此文件名保留给索引使用。
 - 空索引 `{"files":[]}` 会直接随机生成星图。索引缺失或解析失败时尝试读取目录列表。其他静态托管环境可运行 `node scripts/build-pages.js _site` 后发布整个 `_site` 目录，输出目录须尚未创建。
-- 此目录只读。编辑结果仍在内存中，请手动导出后将文件放入此处。部署到公开站点时，此目录中的文件也会公开。
+- 此目录只读。按 Ctrl+S 创建或更新本机副本，Ctrl+Shift+S 另存为新副本。使用 Ctrl+Shift+E 导出 JSON，检查文件后再确认已取得文件。发布地图时请手动将导出的文件放入此处。部署到公开站点时，此目录中的文件也会公开。
 - JSON 文件与规范化后的星图均受 32 MiB 限制，按 UTF-8 字节计算。下载和本机副本默认保留缩进，超限时自动尝试紧凑格式。紧凑格式仍超限的编辑不会写入历史。

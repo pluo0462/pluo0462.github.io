@@ -21,7 +21,7 @@ const SaveLibrary = (() => {
         tx.oncomplete = () => resolve(result);
         tx.onabort = () => reject(failure ?? tx.error);
         work(tx.objectStore("entries"), tx.objectStore("maps"), value => { result = value; }, message => {
-          failure = new Error(message);
+          failure = new Error(message, { cause: "version-conflict" });
           tx.abort();
         });
       });
@@ -87,31 +87,71 @@ function installLibrary(app, dialog) {
   function invalidate({ id, version }) {
     const copy = app.doc?.localCopies.get(id);
     if (copy && copy.version < version) {
-      app.doc.localCopies.delete(id);
+      app.doc.unlinkLocal(id);
       app.status();
       app.message("本机副本已在其他页面更改，当前星图仍保留在内存中。");
     }
   }
   if (channel) channel.onmessage = event => invalidate(event.data);
 
-  async function save(entry) {
-    const doc = app.doc;
-    const answer = await dialog(entry ? "覆盖本机副本？" : "另存本机副本", {
-      fields: [["copyName", "副本名称", entry?.name ?? doc.metadata.name]],
-      message: entry ? "将以当前星图替换「" + entry.name + "」，此操作不可撤销。" :
-        "副本仅保存在当前浏览器。清理站点数据会删除副本，建议另行导出 JSON。",
-      choices: [["save", entry ? "确认覆盖" : "保存副本", entry ? "danger" : "primary"]],
-      validate: values => values.copyName.trim() ? "" : "请输入副本名称",
-    });
-    if (!answer) return;
-    const revision = doc.revision;
-    const data = SaveLibrary.snapshot(doc, answer.values.copyName.trim());
-    const saved = await (entry ? SaveLibrary.replace(entry, data) : SaveLibrary.create(data));
-    doc.localCopies.set(saved.id, { revision, version: saved.version });
-    channel?.postMessage({ id: saved.id, version: saved.version });
-    app.status();
-    app.message("已保存本机副本 · " + saved.name);
+  async function suggestName(base) {
+    const names = new Set((await SaveLibrary.list()).map(entry => entry.name));
+    let name = base;
+    for (let i = 2; names.has(name); i++) name = base + " (" + i + ")";
+    return name;
   }
+
+  async function save(entry, direct = false) {
+    const doc = app.doc, revision = doc.revision;
+    const name = entry?.name;
+    let data;
+    try {
+      if (!direct) {
+        data = SaveLibrary.snapshot(doc, name);
+        const base = doc.activeLocal ? doc.activeLocal.name + " 副本" : doc.metadata.name;
+        const answer = await dialog(entry ? "覆盖本机副本？" : "保存本机副本", {
+          fields: [["copyName", "副本名称", name ?? await suggestName(base)]],
+          rows: [["星系", data.stars], ["航线", data.routes], ["存档大小", size(data.blob.size)]],
+          message: entry ? "将以当前星图替换「" + entry.name + "」，此操作不可撤销。" :
+            "副本仅保存在当前浏览器。清理站点数据会删除副本，建议另行导出 JSON。",
+          choices: [["save", entry ? "确认覆盖" : "保存副本", entry ? "danger" : "primary"]],
+          validate: values => values.copyName.trim() ? "" : "请输入副本名称",
+        });
+        if (!answer || app.doc !== doc || doc.revision !== revision) return { status: "cancelled" };
+        data.name = answer.values.copyName.trim();
+      }
+      app.saving = true;
+      app.status();
+      if (direct && entry.revision === revision) {
+        await SaveLibrary.verify(entry);
+        app.message("本机副本已是最新 · " + name);
+        return { status: "unchanged", entry };
+      }
+      data ??= SaveLibrary.snapshot(doc, name);
+      const saved = await (entry ? SaveLibrary.replace(entry, data) : SaveLibrary.create(data));
+      doc.linkLocal(saved, revision);
+      channel?.postMessage({ id: saved.id, version: saved.version });
+      app.message("已保存本机副本 · " + saved.name);
+      return { status: "saved", entry: saved };
+    } catch (error) {
+      if (error.cause === "version-conflict") {
+        if (doc.localCopies.get(entry.id)?.version === entry.version) doc.unlinkLocal(entry.id);
+        return { status: "conflict", entry };
+      }
+      return { status: "failed", error };
+    } finally {
+      app.saving = false;
+      app.status();
+    }
+  }
+
+  function saveCurrent() {
+    const entry = app.doc.activeLocal;
+    return entry ? save(entry, true) : save();
+  }
+
+  const saveAs = () => save();
+  const overwrite = entry => save(entry);
 
   async function remove(entry) {
     const answer = await dialog("删除本机副本？", {
@@ -120,7 +160,7 @@ function installLibrary(app, dialog) {
     });
     if (!answer) return;
     await SaveLibrary.remove(entry);
-    app.doc.localCopies.delete(entry.id);
+    app.doc.unlinkLocal(entry.id);
     channel?.postMessage({ id: entry.id, version: entry.version + 1 });
     app.status();
     app.message("已删除本机副本");
@@ -161,9 +201,9 @@ function installLibrary(app, dialog) {
     if (!answer) return;
     const [key, index] = answer.action.split(":");
     if (key === "switch") return browse(!builtin);
-    if (key === "save") return save();
+    if (key === "save") return saveAs();
     const entry = entries[index];
-    if (key === "overwrite") return save(entry);
+    if (key === "overwrite") return overwrite(entry);
     if (key === "delete") return remove(entry);
     const candidate = await load(entry, builtin);
     if (key === "download") return MapIO.download(candidate);
@@ -182,24 +222,11 @@ function installLibrary(app, dialog) {
     if (!preview) return;
     if (!builtin) {
       candidate.exportedRevision = null;
-      candidate.localCopies.set(entry.id, { revision: candidate.revision, version: entry.version });
+      candidate.linkLocal(entry, candidate.revision);
     }
     // 用户可能在预览或放弃现有修改的确认框停留较久。
     await app.replace(candidate, "editor", builtin ? null : () => SaveLibrary.verify(entry));
   }
 
-  return async function library() {
-    const outlet = AtlasUI.el("outlet");
-    outlet.inert = true;
-    app.busy = true;
-    try {
-      await browse();
-    } catch (error) {
-      app.message(error.name === "QuotaExceededError" ? "本机存储空间不足，请导出 JSON" :
-        "存档操作失败 · " + error.message);
-    } finally {
-      outlet.inert = false;
-      app.busy = false;
-    }
-  };
+  return { browse, saveCurrent, saveAs, overwrite };
 }

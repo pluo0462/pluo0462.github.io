@@ -81,10 +81,10 @@ AtlasEditor.createDrawing = function (editor) {
     if (ui.draft) open(state.selection);
     return true;
   }
-  function guard(action) {
+  function guard(action, operation = "") {
     if (!ui.draft && !ui.points.length) return action();
-    const choices = [["继续编辑"], ["放弃修改", () => { open(state.selection); action(); }]];
-    if (ui.draft) choices.push(["应用修改", () => { if (apply()) action(); }, "primary"]);
+    const choices = [["继续编辑"], ["放弃修改" + (operation && "后" + operation), () => { open(state.selection); action(); }]];
+    if (ui.draft) choices.push([operation ? "应用后" + operation : "应用修改", () => { if (apply()) action(); }, "primary"]);
     inspector.confirm("制图内容尚未应用", [], choices);
   }
   function text(anchor) {
@@ -136,7 +136,7 @@ AtlasEditor.createDrawing = function (editor) {
     AtlasEditor.exportDialog(app, map, ui.grid, editor.viewport.getScale());
   }
   const ctx = { editor, ui, active, open, object, locked, art, grid, render, report, reset, apply, guard,
-    text, region, generate, remove, vertices, execute, panel, map, exportMap };
+    text, region, generate, remove, vertices, execute, panel, map };
   const controls = ctx.controls = AtlasEditor.drawingOverlay(ctx);
   const renderInspector = AtlasEditor.drawingInspector(ctx);
   const interaction = AtlasEditor.drawingInteraction(ctx);

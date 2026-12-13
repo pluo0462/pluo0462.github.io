@@ -1,5 +1,5 @@
 // 所有用户输入都以纯文本显示。关闭或按 Esc 等同取消。
-function fileDialog(app, title, { fields = [], rows = [], content, message, choices, validate } = {}) {
+function fileDialog(app, title, { cancelLabel = "取消", fields = [], rows = [], content, message, choices, validate } = {}) {
   const { el, element: make, button, submit, stats } = AtlasUI;
   const dialog = el("fileDialog");
   if (dialog.open || dialog.onclose) return Promise.resolve(null);
@@ -26,7 +26,7 @@ function fileDialog(app, title, { fields = [], rows = [], content, message, choi
   const error = make(form, "div");
   error.setAttribute("role", "alert");
   const actions = make(form, "div", undefined, "file-actions");
-  button(actions, "取消", () => dialog.close());
+  button(actions, cancelLabel, () => dialog.close());
   for (const [value, label, style] of choices) {
     submit(actions, label, style ?? "primary").value = value;
   }

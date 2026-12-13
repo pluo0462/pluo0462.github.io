@@ -28,7 +28,7 @@
     app.activate(doc, view, params, seed === null ? defaultQuery : undefined);
     if (initial || warning) app.message(initial?.message ?? warning);
     window.addEventListener("beforeunload", event => {
-      if (app.doc.dirty || app.pending) {
+      if (app.doc.dirty || app.pending || app.saving) {
         event.preventDefault();
         event.returnValue = true;
       }

@@ -39,7 +39,9 @@ class MapDocument {
     this.planetCounters = new Map();
     this.beltCounters = new Map();
     this.localCopies = new Map();
+    this.activeLocalId = null;
     this.revision = this.exportedRevision = 0;
+    this.exportConfirmed = false;
     this.notify("reset");
     return this;
   }
@@ -79,6 +81,20 @@ class MapDocument {
     return MapFormat.serialize(this);
   }
 
+  get activeLocal() {
+    return this.localCopies.get(this.activeLocalId);
+  }
+
+  linkLocal({ id, name, version }, revision) {
+    this.localCopies.set(id, { id, name, version, revision });
+    this.activeLocalId = id;
+  }
+
+  unlinkLocal(id) {
+    this.localCopies.delete(id);
+    if (this.activeLocalId === id) this.activeLocalId = null;
+  }
+
   get locallySaved() {
     return Array.from(this.localCopies.values()).some(copy => copy.revision === this.revision);
   }
@@ -87,6 +103,7 @@ class MapDocument {
   isDirty() { return this.dirty; }
 
   markExported() {
+    this.exportConfirmed = true;
     this.exportedRevision = this.revision;
     this.notify("export");
   }
