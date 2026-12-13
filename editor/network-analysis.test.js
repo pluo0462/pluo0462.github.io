@@ -7,11 +7,11 @@ const { shortestPath } = require("../galaxy");
 const net = require("../core/network-analysis");
 const files = ["star-system", "galaxy-generator", "core/spatial-geometry", "core/map-selection", "core/map-placement",
   "core/map-commands",
-  "core/map-history", "core/drawing-geometry", "core/drawing-commands", "files/map-validator", "core/map-document", "files/map-io"];
-const { MapDocument, indexGalaxy, MapIO } = vm.runInNewContext(
+  "core/map-history", "core/drawing-geometry", "core/drawing-commands", "core/map-validator", "core/map-format", "core/map-document"];
+const { MapDocument, indexGalaxy, MapFormat } = vm.runInNewContext(
   files.map(file => readFileSync(join(__dirname, "..", file + ".js"), "utf8")).join("\n") +
-    "\n({MapDocument, indexGalaxy, MapIO})",
-  { NetworkAnalysis: net, JSON, Blob, structuredClone, crypto },
+    "\n({MapDocument, indexGalaxy, MapFormat})",
+  { NetworkAnalysis: net, JSON, TextEncoder, Blob, structuredClone, crypto },
 );
 function make(ids, pairs = []) {
   return indexGalaxy({
@@ -133,11 +133,11 @@ test("批量非法边与超限文件全部回滚，删除后重连可完整恢�
   const first = addEdges[0];
   for (const invalid of [g.edges[0], { a: first.b, b: first.a }, { a: id, b: id }, { a: id, b: -1 }])
     assert.throws(() => doc.execute({ type: "editRoutes", addEdges: [first, invalid] }));
-  const old = MapIO.limit;
+  const old = MapFormat.limit;
   try {
-    MapIO.limit = 1;
+    MapFormat.limit = 1;
     assert.throws(() => doc.execute({ type: "editRoutes", addEdges }), /32 MiB/);
-  } finally { MapIO.limit = old; }
+  } finally { MapFormat.limit = old; }
   assert.equal(doc.history.peek("undo"), undefined);
   assert.equal(doc.exportJSON(), original);
   doc.execute({ type: "removeStarAndReconnect", id, addEdges });

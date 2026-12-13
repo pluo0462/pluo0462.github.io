@@ -10,12 +10,12 @@ const { SystemNode } = require("../star-system");
 const files = [
   "../star-system", "../galaxy-generator", "../core/spatial-geometry", "../core/map-selection", "../core/map-placement",
   "../core/map-commands", "../core/map-history",
-  "../core/drawing-geometry", "../core/drawing-commands", "../files/map-validator", "../core/map-document", "../files/map-io",
+  "../core/drawing-geometry", "../core/drawing-commands", "../core/map-validator", "../core/map-format", "../core/map-document", "../files/map-io",
 ];
 const scripts = files.map(file => readFileSync(join(__dirname, file + ".js"), "utf8"));
-const { MapDocument, MapIO } = vm.runInNewContext(
-  scripts.join("\n") + "\n({ MapDocument, MapIO })",
-  { JSON, crypto, structuredClone, Blob },
+const { MapDocument, MapFormat, MapIO } = vm.runInNewContext(
+  scripts.join("\n") + "\n({ MapDocument, MapFormat, MapIO })",
+  { JSON, crypto, structuredClone, TextEncoder, Blob },
 );
 
 function fixture(count) {
@@ -380,7 +380,7 @@ test("默认存档只读取同目录 JSON，按自然顺序跳过损坏文件并
   doc.execute({ type: "removeStar", id: 1 });
   const requests = [];
   const io = vm.runInNewContext(scripts.at(-1) + "\nMapIO", {
-    URL, MapDocument, document: { baseURI: "http://localhost/maps/index.html#editor" },
+    URL, MapDocument, MapFormat, document: { baseURI: "http://localhost/maps/index.html#editor" },
     DOMParser: class {
       parseFromString() {
         return { querySelectorAll: () => links.map(href => ({ getAttribute: () => href })) };
@@ -424,7 +424,7 @@ test("Pages 发布生成独立索引，项目子路径无需目录列表即可�
   assert.equal(readFileSync(manifest, "utf8"), local);
   const requests = [];
   const io = vm.runInNewContext(scripts.at(-1) + "\nMapIO", {
-    URL, MapDocument, document: { baseURI: "https://example.org/star_map/" },
+    URL, MapDocument, MapFormat, document: { baseURI: "https://example.org/star_map/" },
     fetch(url) {
       requests.push(decodeURIComponent(url.pathname));
       return new Response(readFileSync(join(output, "save", decodeURIComponent(url.pathname.split("/").pop()))));

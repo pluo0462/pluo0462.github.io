@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 // 每个脚本独立执行，模拟经典脚本共享全局作用域，不注入编辑器或 DOM。
 function load(files) {
-  const context = vm.createContext({ structuredClone, Blob });
+  const context = vm.createContext({ structuredClone, TextEncoder });
   for (const file of ["spatial-geometry", "drawing-geometry", "drawing-commands", ...files]) {
     const filename = join(__dirname, file + ".js");
     vm.runInContext(readFileSync(filename, "utf8"), context, { filename });
@@ -72,7 +72,7 @@ test("独立创建多边形区域并查询成员", () => {
 
 test("没有编辑器时文档可生成、执行制图命令、撤销重做及往返 V3 和 V5", () => {
   const context = load(["../star-system", "../galaxy-generator", "map-history",
-    "../files/map-validator", "map-document", "../files/map-io"]);
+    "map-validator", "map-format", "map-document"]);
   const MapDocument = vm.runInContext("MapDocument", context);
   const doc = new MapDocument().createGenerated("AT-01", 3);
   const graph = doc.galaxy;

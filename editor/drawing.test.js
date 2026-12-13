@@ -6,11 +6,11 @@ const vm = require("node:vm");
 const files = ["star-system", "galaxy-generator", "core/spatial-geometry", "core/map-selection", "core/map-placement",
   "core/map-commands",
   "core/map-history", "core/drawing-geometry", "core/drawing-commands",
-  "files/map-validator", "core/map-document", "files/map-io", "paint/map-export"];
+  "core/map-validator", "core/map-format", "core/map-document", "files/map-io", "paint/map-export"];
 const { MapDocument, Drawing, geo, MapIO, MapExport } = vm.runInNewContext(
   files.map(f => readFileSync(join(__dirname, "..", f + ".js"), "utf8")).join("\n") +
     "\n({MapDocument, Drawing, geo: DrawingGeometry, MapIO, MapExport})",
-  { crypto, structuredClone, Blob, JSON, NetworkAnalysis: require("../core/network-analysis") });
+  { crypto, structuredClone, TextEncoder, Blob, JSON, NetworkAnalysis: require("../core/network-analysis") });
 const create = n => new MapDocument().createGenerated("AT-01", n);
 const p = (x, y) => ({ x, y });
 const box = { width: 100, height: 100 };

@@ -1,6 +1,6 @@
 # Astral Atlas 逐文件职责、耦合与函数复用报告
 
-> **前四期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
+> **前五期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
 
 | 原有职责 | 当前入口 | 验证 |
 |---|---|---|
@@ -9,8 +9,10 @@
 | 图层、标注、区域、解绑和制图校验 | [Drawing](core/drawing-commands.js) 保留原有接口。主应用、迁移页、导出验证页均加载核心脚本 | [独立制图与文档测试](core/drawing-commands.test.js) |
 | 单星位置检查与整组移动预检 | [MapPlacement](core/map-placement.js) 的 checkPosition 和 prepareMove | [位置测试](core/map-placement.test.js) |
 | 星系、航线、批量编辑及回放 | [MapCommands](core/map-commands.js) 的 command 和 applyRecord | [独立文档测试](core/map-commands.test.js) |
+| 实体校验、版本和 UTF-8 大小预算 | [校验器](core/map-validator.js) 与 [MapFormat](core/map-format.js) | [格式边界测试](core/map-format.test.js) |
+| 下载、本机副本和内置图读取 | [MapIO](files/map-io.js) 提供 snapshot、readBuiltin。文件菜单负责导出确认 | [文件流程测试](files/map-io.test.js) |
 
-[MapDocument](core/map-document.js#L108) 已解除对编辑器脚本的依赖。文件层仍提供实体校验和大小限制。工作流覆盖 11 个 Node 测试文件。
+[MapDocument](core/map-document.js#L103) 无需加载编辑器或文件层。工作流覆盖 13 个 Node 测试文件。
 
 基线为 `c13e9be`。本文是[架构与改进报告](code-structure-report.md)的配套索引。上篇记录了存档问题的复现步骤和生成耗时，本篇用于定位实现、评估修改范围和选择回归测试。
 
@@ -63,9 +65,9 @@
 
 | 耦合方式 | 源码证据 | 修改风险与建议 |
 |---|---|---|
-| 核心命令与界面预检 | [文档命令](core/map-document.js#L108) 调用 MapCommands 和 Drawing。拖动预览与最终提交共用 MapPlacement。 | 修改位置规则时同步测试预览、正式提交和撤销。 |
-| 运行时互相调用 | [文档](core/map-document.js#L135) 读取 MapIO.limit，[文件读取](files/map-io.js#L58) 创建文档。 | 两者在函数执行时解析全局名。抽取文件大小策略可减少这种相互依赖，保持构建脚本仍能单独加载 MapIO。 |
-| 应用对象分散定义 | [map-state](core/map-state.js#L1) 创建 Atlas，[router](core/router.js#L1) 扩展它，[文件菜单](files/file-menu.js#L18) 安装 replace。 | 只阅读对象初始定义会漏掉方法。独立启动视图时需检查安装顺序和可用方法。 |
+| 核心命令与界面预检 | [文档命令](core/map-document.js#L103) 调用 MapCommands 和 Drawing。拖动预览与最终提交共用 MapPlacement。 | 修改位置规则时同步测试预览、正式提交和撤销。 |
+| 文档与文件读写 | [文档](core/map-document.js#L140) 使用 MapFormat，文件层调用文档接口。 | 构建脚本可单独加载 MapIO.saveNames，文档命令可在无文件层的环境中运行。 |
+| 应用对象分散定义 | [map-state](core/map-state.js#L1) 创建 Atlas，[router](core/router.js#L1) 扩展它，[文件菜单](files/file-menu.js#L19) 安装 replace。 | 只阅读对象初始定义会漏掉方法。独立启动视图时需检查安装顺序和可用方法。 |
 | 注入对象和闭包 | [编辑器装配](editor/editor.js#L9) 分步填充 editor，[制图装配](editor/editor-drawing.js#L138) 随后写入 ctx.controls。 | 工厂创建时其他组件可能尚未就绪。把即时依赖与事件触发后才读取的依赖分开记录。 |
 | 文档到界面的回调 | [文档订阅](core/map-state.js#L44) 调用 current.changed，[编辑器](editor/editor.js#L106) 读取 drawingOnly、selection、type 等。 | 返回记录改名可能使判断失效并引起整图重绘。用事件结构测试覆盖普通、制图和元数据变更。 |
 | SVG 结构作为接口 | [星图](paint/star-map.js#L118) 生成节点，[叠层](paint/editor-overlay.js#L22) 索引节点，[导出](paint/map-export.js#L25) 过滤节点。 | 修改 .node、data-id、.star-hit 等选择器要联查鼠标命中、键盘焦点、搜索和导出。 |
@@ -109,7 +111,7 @@
 | [core/application.js](core/application.js) | 40 | 加载模板，合并查询串与 Hash，选择默认图或生成图，注册菜单、路由和离开保护。 | 启动顺序依赖 Atlas、MapIO、MapDocument、installFileMenu 和全部视图注册。失败写入 outlet。 |
 | [core/map-state.js](core/map-state.js) | 54 | 定义 Atlas、当前文档、待应用与忙碌状态、通知、保护与激活逻辑。 | activate 订阅 MapDocument，再调用 router.show。视图经 current.changed、guard、pending 反向参与。 |
 | [core/router.js](core/router.js) | 109 | 扩展 Atlas，获取模板、生成链接、切换视图、管理浏览器历史与草稿保护。 | 依赖 index 的 DOM、模板 #view、Atlas.views 注册表。切换依次调用 unmount 和 abort。 |
-| [core/map-document.js](core/map-document.js) | 165 | 重建图索引，创建或导入文档，选择导出版本，分派命令并更新历史、修订和订阅者。 | 依赖 MapHistory、生成器、实体、validateMapFile、Drawing、MapCommands、MapIO.limit。是文件、编辑和视图共同经过的边界。 |
+| [core/map-document.js](core/map-document.js) | 165 | 重建图索引，创建或导入文档，选择导出版本，分派命令并更新历史、修订和订阅者。 | 依赖 MapHistory、生成器、实体、validateMapFile、Drawing、MapCommands、MapFormat.limit。是文件、编辑和视图共同经过的边界。 |
 | [core/map-history.js](core/map-history.js) | 21 | 管理撤销栈、重做栈和递增序列，最多保留 50 步。 | 由 MapDocument 控制提交方向，编辑器读取 peek 显示按钮说明。记录内容由命令层定义。 |
 | [core/network-analysis.js](core/network-analysis.js) | 236 | 计算连通分区、桥、割点、删边影响、修复候选、健康检查与测距。 | 依赖 shortestPath 和图索引。编辑器、Worker 与网络叠层共享。WeakMap 以图对象身份缓存。 |
 | [core/drawing-geometry.js](core/drawing-geometry.js) | 109 | 实现线段相交、区域校验、面积、中心、凸包、点包含、成员筛选与网格吸附。 | 制图命令、交互、面板和渲染调用。members 使用 SpatialGeometry.inBox 和 bounds。 |
@@ -167,7 +169,7 @@
 | 文件 | 行数 | 主要用途 | 耦合与联查位置 |
 |---|---:|---|---|
 | [files/map-io.js](files/map-io.js) | 92 | 过滤和自然排序文件名，读取清单或本地目录，选择首个有效存档，解析 JSON 和发起下载。 | 调用 MapDocument 导入及导出。启动、存档库和迁移工具复用。Node 构建只使用 saveNames。 |
-| [files/map-validator.js](files/map-validator.js) | 146 | 检查 V1–V5 格式、编号、天体名称、轨道、边和制图引用，规范化旧数据。 | 依赖 star-system 和 Drawing.validate。validateSystemBodies 也供编辑命令与星系表单使用。 |
+| [core/map-validator.js](core/map-validator.js) | 146 | 检查 V1–V5 格式、编号、天体名称、轨道、边和制图引用，规范化旧数据。 | 依赖 star-system 和 Drawing.validate。validateSystemBodies 也供编辑命令与星系表单使用。 |
 | [files/file-dialog.js](files/file-dialog.js) | 75 | 构建字段、详情行、按钮和自定义内容，校验输入并在关闭后清理草稿状态。 | 文件菜单、星系编辑与制图面板共用，依赖 index 的 fileDialog 与 Atlas.status。 |
 | [files/file-menu.js](files/file-menu.js) | 181 | 安装文件菜单、快捷键、导入预览、新建、属性、导出和文档替换保护。 | 动态给 Atlas 添加 replace。依赖 fileDialog、MapIO、installLibrary、MapDocument 及图片导出入口。 |
 | [files/save-library.js](files/save-library.js) | 213 | 读写 IndexedDB 摘要及正文，核对版本、广播失效，提供本机与内置地图的浏览、复制、下载和打开。 | 文件菜单注入 dialog，调用 MapIO 和 app.replace。事务完成后才更新 localCopies。 |
@@ -193,7 +195,7 @@
 ### 补充配置
 
 - [Pages 工作流](.github/workflows/pages.yml) 在默认分支执行显式列出的六个测试文件、构建、上传与部署。新增测试文件时要确认工作流也能运行。
-- [源码存档清单](save/manifest.json) 是本地目录扫描配置，发布清单由构建脚本单独输出。文件筛选与排序的共同入口为 [MapIO.saveNames](files/map-io.js#L5)。[存档说明](save/README.md) 记录命名与版本规则。
+- [源码存档清单](save/manifest.json) 是本地目录扫描配置，发布清单由构建脚本单独输出。文件筛选与排序的共同入口为 [MapIO.saveNames](files/map-io.js#L3)。[存档说明](save/README.md) 记录命名与版本规则。
 
 <a id="functions"></a>
 
@@ -244,14 +246,14 @@
 | [`clampOrbit`](star-system.js#L96) | 6 | 3 | 将轨道值限制在给定边界。 | [system-interaction](system-interaction.js#L14) ×4、[star-system](star-system.js#L113) ×1、[system-editor](system-editor.js#L201) ×1 |
 | [`AtlasEditor.route`](core/map-selection.js#L6) | 5 | 4 | 构造有序端点的航线选区。 | [editor-commands](core/map-commands.js#L38) ×2、[editor-inspector](editor/editor-inspector.js#L299) ×1、[editor-interaction](editor/editor-interaction.js#L185) ×1、[editor-network](editor/editor-network.js#L75) ×1 |
 | [`AtlasEditor.checkPosition`](core/map-placement.js#L8) | 5 | 3 | 校验越界、重合与近距离，区分错误和警告。 | [editor-interaction](editor/editor-interaction.js#L120) ×3、[editor-commands](core/map-commands.js#L108) ×1、[editor-inspector](editor/editor-inspector.js#L88) ×1 |
-| [`orbitNumber`](star-system.js#L149) | 5 | 4 | 生成轨道序号，影响自动命名及重名校验。 | [system-profile](system-profile.js#L158) ×2、[map-validator](files/map-validator.js#L43) ×1、[star-system](star-system.js#L62) ×1、[system-editor](system-editor.js#L158) ×1 |
+| [`orbitNumber`](star-system.js#L149) | 5 | 4 | 生成轨道序号，影响自动命名及重名校验。 | [system-profile](system-profile.js#L158) ×2、[map-validator](core/map-validator.js#L43) ×1、[star-system](star-system.js#L62) ×1、[system-editor](system-editor.js#L158) ×1 |
 | [`orbitGaps`](star-system.js#L56) | 5 | 3 | 枚举可放置天体的轨道间隙。 | [star-system](star-system.js#L41) ×3、[system-editor](system-editor.js#L114) ×1、[system-profile](system-profile.js#L141) ×1 |
 | [`fitsGap`](star-system.js#L75) | 5 | 3 | 判断指定轨道或环带能否放入间隙。 | [star-system](star-system.js#L125) ×2、[system-editor](system-editor.js#L117) ×2、[system-profile](system-profile.js#L141) ×1 |
 | [`NetworkAnalysis.analyze`](core/network-analysis.js#L35) | 4 | 4 | 共享连通性与关键节点分析结果。图对象身份决定缓存命中。 | [editor-inspector](editor/editor-inspector.js#L256) ×1、[editor-network](editor/editor-network.js#L8) ×1、[editor-selection](editor/editor-selection.js#L15) ×1、[network-overlay](paint/network-overlay.js#L56) ×1 |
 | [`AtlasEditor.bounds`](core/spatial-geometry.js#L6) | 4 | 3 | 计算点集外接矩形，框选与区域成员共用。 | [editor-interaction](editor/editor-interaction.js#L30) ×2、[drawing-geometry](core/drawing-geometry.js#L104) ×1、[editor-inspector](editor/editor-inspector.js#L182) ×1 |
 | [`AtlasEditor.normalizeSelection`](core/map-selection.js#L16) | 4 | 3 | 去重、过滤无效编号、排序并归一为单选、多选或空。 | [editor-interaction](editor/editor-interaction.js#L32) ×2、[drawing-inspector](editor/drawing-inspector.js#L217) ×1、[editor-selection](core/map-commands.js#L162) ×1 |
 | [`AtlasEditor.prepareMove`](core/map-placement.js#L23) | 3 | 3 | 预建空间索引并返回整组移动检查函数。 | [editor-inspector](editor/editor-inspector.js#L204) ×1、[editor-interaction](editor/editor-interaction.js#L26) ×1、[editor-selection](core/map-commands.js#L134) ×1 |
-| [`validateSystemBodies`](files/map-validator.js#L1) | 3 | 3 | 校验并规范化天体字段、轨道及显示名称。 | [editor-commands](core/map-commands.js#L93) ×1、[map-validator](files/map-validator.js#L127) ×1、[system-editor](system-editor.js#L75) ×1 |
+| [`validateSystemBodies`](core/map-validator.js#L1) | 3 | 3 | 校验并规范化天体字段、轨道及显示名称。 | [editor-commands](core/map-commands.js#L93) ×1、[map-validator](core/map-validator.js#L127) ×1、[system-editor](system-editor.js#L75) ×1 |
 | [`SystemNode.fromRecord`](star-system.js#L271) | 3 | 3 | 从已有记录或生成输入恢复星图节点。 | [map-document](core/map-document.js#L69) ×1、[galaxy-generator](galaxy-generator.js#L66) ×1、[legacy-export](migration/legacy-export.js#L12) ×1 |
 
 <a id="func3"></a>
@@ -260,18 +262,18 @@
 
 | 函数与定义 | 调用点 | 文件数 | 约定或用途 | 各文件调用点数 |
 |---|---:|---:|---|---|
-| [`Atlas.message`](core/map-state.js#L21) | 14 | 6 | 展示短时全局消息，重置旧计时器。 | [file-menu](files/file-menu.js#L10) ×5、[save-library](files/save-library.js#L93) ×5、[application](core/application.js#L29) ×1、[map-state](core/map-state.js#L47) ×1、[drawing-export](editor/drawing-export.js#L81) ×1、[editor-network](editor/editor-network.js#L205) ×1 |
-| [`Atlas.status`](core/map-state.js#L14) | 11 | 7 | 根据 pending、dirty 和 locallySaved 更新文档提示。 | [save-library](files/save-library.js#L92) ×3、[file-dialog](files/file-dialog.js#L51) ×2、[system-editor](system-editor.js#L39) ×2、[map-state](core/map-state.js#L45) ×1、[router](core/router.js#L61) ×1、[editor-drawing](editor/editor-drawing.js#L22) ×1、[editor](editor/editor.js#L44) ×1 |
+| [`Atlas.message`](core/map-state.js#L21) | 14 | 6 | 展示短时全局消息，重置旧计时器。 | [file-menu](files/file-menu.js#L10) ×5、[save-library](files/save-library.js#L92) ×5、[application](core/application.js#L29) ×1、[map-state](core/map-state.js#L47) ×1、[drawing-export](editor/drawing-export.js#L81) ×1、[editor-network](editor/editor-network.js#L205) ×1 |
+| [`Atlas.status`](core/map-state.js#L14) | 11 | 7 | 根据 pending、dirty 和 locallySaved 更新文档提示。 | [save-library](files/save-library.js#L91) ×3、[file-dialog](files/file-dialog.js#L51) ×2、[system-editor](system-editor.js#L39) ×2、[map-state](core/map-state.js#L45) ×1、[router](core/router.js#L61) ×1、[editor-drawing](editor/editor-drawing.js#L22) ×1、[editor](editor/editor.js#L44) ×1 |
 | [`Atlas.href`](core/router.js#L14) | 7 | 4 | 合并参数并生成 Hash，跨星系时清掉旧天体编号。 | [router](core/router.js#L33) ×4、[editor-inspector](editor/editor-inspector.js#L304) ×1、[overview](overview.js#L5) ×1、[system](system.js#L22) ×1 |
 | [`Atlas.parse`](core/router.js#L27) | 5 | 3 | 解析视图名和查询参数，对未知视图回退。 | [router](core/router.js#L33) ×3、[application](core/application.js#L8) ×1、[system](system.js#L36) ×1 |
 | [`Atlas.update`](core/router.js#L32) | 5 | 3 | 更新当前历史项和导航链接。 | [system](system.js#L27) ×3、[app](app.js#L71) ×1、[router](core/router.js#L56) ×1 |
-| [`Atlas.replace`](files/file-menu.js#L18) | 5 | 3 | 在替换文档前检查未保存修改，可附带版本复核。 | [file-menu](files/file-menu.js#L50) ×3、[save-library](files/save-library.js#L196) ×1、[overview](overview.js#L28) ×1 |
-| [`Atlas.guard`](core/map-state.js#L29) | 4 | 3 | 处理忙碌、文件对话框和当前视图的操作保护。 | [router](core/router.js#L80) ×2、[file-menu](files/file-menu.js#L154) ×1、[system](system.js#L249) ×1 |
+| [`Atlas.replace`](files/file-menu.js#L19) | 5 | 3 | 在替换文档前检查未保存修改，可附带版本复核。 | [file-menu](files/file-menu.js#L54) ×3、[save-library](files/save-library.js#L192) ×1、[overview](overview.js#L28) ×1 |
+| [`Atlas.guard`](core/map-state.js#L29) | 4 | 3 | 处理忙碌、文件对话框和当前视图的操作保护。 | [router](core/router.js#L80) ×2、[file-menu](files/file-menu.js#L158) ×1、[system](system.js#L249) ×1 |
 | [`Atlas.show`](core/router.js#L43) | 4 | 3 | 卸载旧视图、切换样式、克隆模板并挂载新视图。 | [router](core/router.js#L69) ×2、[map-state](core/map-state.js#L52) ×1、[system](system.js#L36) ×1 |
 | [`Atlas.go`](core/router.js#L64) | 4 | 3 | 新增浏览器历史项并切换视图。 | [system](system.js#L260) ×2、[router](core/router.js#L80) ×1、[editor-inspector](editor/editor-inspector.js#L304) ×1 |
-| [`doc.execute`](core/map-document.js#L108) | 3 | 3 | 统一分派文档命令，更新历史与修订。与 editor.execute 分属两层。 | [editor](editor/editor.js#L99) ×1、[file-menu](files/file-menu.js#L79) ×1、[system-editor](system-editor.js#L285) ×1 |
-| [`doc.exportJSON`](core/map-document.js#L78) | 3 | 3 | 选择存档版本并序列化，供文件下载、大小检查和本机快照使用。 | [map-document](core/map-document.js#L134) ×1、[map-io](files/map-io.js#L76) ×1、[save-library](files/save-library.js#L75) ×1 |
-| [`MapIO.download`](files/map-io.js#L75) | 3 | 3 | 从文档生成 JSON 下载并标记导出。注意链接点击与文件落盘的区别。 | [file-menu](files/file-menu.js#L9) ×1、[save-library](files/save-library.js#L177) ×1、[legacy-export](migration/legacy-export.js#L35) ×1 |
+| [`doc.execute`](core/map-document.js#L103) | 3 | 3 | 统一分派文档命令，更新历史与修订。与 editor.execute 分属两层。 | [editor](editor/editor.js#L99) ×1、[file-menu](files/file-menu.js#L83) ×1、[system-editor](system-editor.js#L285) ×1 |
+| [`doc.exportJSON`](core/map-document.js#L78) | 3 | 3 | 选择存档版本并序列化，供文件下载、大小检查和本机快照使用。 | [map-document](core/map-document.js#L140) ×1、[map-io](files/map-io.js#L79) ×1、[save-library](files/save-library.js#L75) ×1 |
+| [`MapIO.download`](files/map-io.js#L82) | 3 | 3 | 从文档生成 JSON 下载，标记导出由文件菜单处理。注意链接点击与文件落盘的区别。 | [file-menu](files/file-menu.js#L9) ×1、[save-library](files/save-library.js#L173) ×1、[legacy-export](migration/legacy-export.js#L35) ×1 |
 
 <a id="func4"></a>
 
@@ -293,7 +295,7 @@
 |---|---:|---|
 | [system-editor 的 $](system-editor.js#L2) / [system 的 $](system.js#L2) / [规划器 el](app.js#L2) | 56 / 45 / 32 | 与 AtlasEditor.el 的实现接近，分别定义。它们说明控件 ID 是重要契约，机械合并成一个全局函数帮助有限。 |
 | [system 的 element](system.js#L10) | 17 | 参数顺序是 tag、text、parent。编辑器的 element 以 parent 开头，替换时需调整参数。 |
-| [fileDialog 的 make](files/file-dialog.js#L5) | 12 + 6 | 自身 12 处，[存档库](files/save-library.js#L150) 通过 content 回调参数复用 6 处。 |
+| [fileDialog 的 make](files/file-dialog.js#L5) | 12 + 6 | 自身 12 处，[存档库](files/save-library.js#L146) 通过 content 回调参数复用 6 处。 |
 | [制图面板 action](editor/drawing-inspector.js#L38) | 17 | 把按钮和 guard 包装在一起。这里的 17 个调用点不会再次计入 inspector.button 的直接调用数。 |
 | [星图 svg](paint/star-map.js#L72) | 14 | 封装默认父节点后委托给 addSvg。改 addSvg 会间接影响这些绘制点。 |
 | [制图校验 requireValid](core/drawing-commands.js#L21) | 16 | 文件内部集中处理校验失败，建议保留制图领域的错误消息。 |
@@ -302,7 +304,7 @@
 ### 调用少但不能忽略的接口
 
 - [createStarMap](paint/star-map.js#L63) 返回 render，render 再返回带 viewChanged、dispose、art、grid 的布局函数。改为普通对象会影响概览、规划器、编辑器与导出四个使用方。
-- [MapDocument.execute](core/map-document.js#L108) 的三个直接提交处分别是地图编辑器、地图属性表单和星系编辑器。地图编辑器内部还有一层 editor.execute，制图又通过 ctx.execute 转发。不能只统计 doc.execute 就判断某个命令很少被使用。
+- [MapDocument.execute](core/map-document.js#L103) 的三个直接提交处分别是地图编辑器、地图属性表单和星系编辑器。地图编辑器内部还有一层 editor.execute，制图又通过 ctx.execute 转发。不能只统计 doc.execute 就判断某个命令很少被使用。
 - [NetworkAnalysis](core/network-analysis.js#L2) 的部分方法通过 [`NetworkAnalysis[task]`](editor/network-worker.js#L9) 动态选择。重命名时要连同任务字符串、参数顺序、消息结果与错误分支一起改。
 - [MapHistory.commit](core/map-history.js#L12) 只在文档内部集中维护历史。使用点少有助于保持历史一致，应继续通过文档提交。
 
@@ -312,12 +314,12 @@
 
 | 顺序 | 具体问题与取舍 | 建议改法 | 验收依据 |
 |---|---|---|---|
-| 1 | 自动天体名称参与显示与唯一性校验。[普通星系改名](core/map-commands.js#L115) 可能绕过 [天体校验](files/map-validator.js#L43)。 | 先提取最终显示名称和重名检查，让 updateStar、updateSystem 与导入使用同一规则。 | 复现上篇 New I 案例。失败时历史、实体不变，修正后能存取。 |
+| 1 | 自动天体名称参与显示与唯一性校验。[普通星系改名](core/map-commands.js#L115) 可能绕过 [天体校验](core/map-validator.js#L43)。 | 先提取最终显示名称和重名检查，让 updateStar、updateSystem 与导入使用同一规则。 | 复现上篇 New I 案例。失败时历史、实体不变，修正后能存取。 |
 | 2 | 下载请求和保存状态相互绑定。文件下载、本机快照与编辑前预检各自计算体积。 | 分开构造可写入内容、发起下载、确认保存三个步骤。一次操作共享相同的序列化结果与修订号。 | 测取消后再次替换、大小临界值、跨标签冲突、中文 JSON 往返。 |
-| 3 | 无向边键在 [网络分析](core/network-analysis.js#L5)、[校验器](files/map-validator.js#L135) 和 [编辑叠层](paint/editor-overlay.js#L27) 重复。 | 提取没有 DOM 或图算法依赖的边键函数。避免让迁移页为了一个键引入整个分析模块。 | a–b 与 b–a 键一致，重复边被拒绝，原始边顺序可撤销恢复。 |
+| 3 | 无向边键在 [网络分析](core/network-analysis.js#L5)、[校验器](core/map-validator.js#L135) 和 [编辑叠层](paint/editor-overlay.js#L27) 重复。 | 提取没有 DOM 或图算法依赖的边键函数。避免让迁移页为了一个键引入整个分析模块。 | a–b 与 b–a 键一致，重复边被拒绝，原始边顺序可撤销恢复。 |
 | 4 | element、button、stats 的调用分别集中于四个面板文件。调用时目前需要先拿到 inspector。 | 先将无状态的 element、button 提取到编辑器 UI 工具，stats 显式传入容器。guard、confirm 仍保留与草稿及模态框相关的上下文。 | 属性、制图、测量、网络面板均能创建、确认及取消操作，按钮不会意外提交表单。 |
 | 5 | 框选和区域成员已共享 SpatialGeometry。 [视口定位](paint/map-viewport.js#L99) 也单独扫描边界。 | 已移除编辑器旧入口。视口单点缩放和空数组处理继续由视口负责。 | 测空集、反向框选、边界点、凹区域和单点定位。 |
-| 6 | [默认加载](files/map-io.js#L38) 和 [存档库](files/save-library.js#L130) 各自拼接内置文件 URL、请求并检查体积。 | 复用单文件读取函数。默认入口继续跳过坏文件，用户点选时仍显示具体失败原因。 | 项目子路径下验证含空格、中文、百分号的名称，损坏文件、空索引、有效后备和显式种子。 |
+| 6 | [默认加载](files/map-io.js#L44) 和 [存档库](files/save-library.js#L129) 各自拼接内置文件 URL、请求并检查体积。 | 复用单文件读取函数。默认入口继续跳过坏文件，用户点选时仍显示具体失败原因。 | 项目子路径下验证含空格、中文、百分号的名称，损坏文件、空索引、有效后备和显式种子。 |
 
 **推荐保留的边界**。星图与星系详情的 guard 各自处理不同草稿。图算法和区域几何虽都涉及距离，但使用的坐标与约束不同。优先共享稳定的数据规则，界面工作流按各自的确认、取消和焦点行为维护。
 

@@ -115,6 +115,8 @@ const MapCommands = (() => {
     } else if (type === "updateStar" || type === "moveStar") {
       if (note === (node.note ?? "") && name === node.system.name && SpatialGeometry.distance(position, node.position) < 1e-9) return null;
       const system = name === node.system.name ? node.system : new StarSystem({ ...node.system, name });
+      // 星系改名会改变未命名天体的显示名称，需和导入时一样检查重名。
+      if (system !== node.system) validateSystemBodies(system);
       after.node = new SystemNode(system, position, note);
       record.label = (type === "moveStar" ? "移动" : "修改") + "「" + name + "」";
     } else throw new Error("未知编辑操作");

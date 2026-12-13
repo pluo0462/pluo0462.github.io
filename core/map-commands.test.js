@@ -5,16 +5,31 @@ const { join } = require("node:path");
 const vm = require("node:vm");
 
 // 只加载地图数据和文件处理脚本，确保命令与回放无需视图或编辑器。
-const context = vm.createContext({ crypto, structuredClone, Blob });
+const context = vm.createContext({ crypto, structuredClone, TextEncoder });
 for (const file of [
   "star-system", "galaxy-generator", "galaxy", "core/spatial-geometry", "core/map-selection",
   "core/map-placement", "core/network-analysis", "core/drawing-geometry", "core/drawing-commands",
-  "core/map-commands", "core/map-history", "files/map-validator", "core/map-document", "files/map-io",
+  "core/map-commands", "core/map-history", "core/map-validator", "core/map-format", "core/map-document",
 ]) {
   const filename = join(__dirname, "..", file + ".js");
   vm.runInContext(readFileSync(filename, "utf8"), context, { filename });
 }
 const { MapDocument, MapSelection, Drawing } = vm.runInContext("({ MapDocument, MapSelection, Drawing })", context);
+
+test("星图改名与天体编辑共用自动名称冲突检查", () => {
+  const doc = new MapDocument().createGenerated("AT-01", 1);
+  const { system, position } = doc.galaxy.byId.get(0);
+  const draft = structuredClone(system);
+  draft.planets[1].name = "新星 I";
+  doc.execute({ type: "updateSystem", id: 0, system: draft });
+  const original = doc.exportJSON(), revision = doc.revision;
+  assert.throws(() => doc.execute({ type: "updateStar", id: 0, name: "新星", position }), /名称重复/);
+  assert.equal(doc.revision, revision);
+  assert.equal(doc.exportJSON(), original);
+  doc.execute({ type: "updateStar", id: 0, name: "新家园", position });
+  const json = doc.exportJSON();
+  assert.equal(new MapDocument().importJSON(JSON.parse(json)).exportJSON(), json);
+});
 
 test("无界面文档可编辑星系、连接航线、回放及重新读取当前地图", () => {
   const doc = new MapDocument().createGenerated("AT-01", 80);

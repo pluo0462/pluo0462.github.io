@@ -1,6 +1,4 @@
 const MapIO = {
-  limit: 32 * 1024 * 1024,
-
   // 索引中的名称是原始文件名，只有目录列表中的链接需要 URL 解码。
   saveNames(files) {
     const names = new Set(files.filter(name => typeof name === "string" &&
@@ -36,15 +34,20 @@ const MapIO = {
     return this.saveNames(names);
   },
 
+  async readBuiltin(directory, name) {
+    const response = await fetch(new URL(encodeURIComponent(name), directory), { cache: "no-store", redirect: "error" });
+    if (!response.ok || Number(response.headers.get("Content-Length")) > MapFormat.limit)
+      throw new Error("内置地图无法读取或超过 32 MiB");
+    return this.read(await response.blob());
+  },
+
   async loadDefault() {
     const directory = new URL("save/", document.baseURI);
     const options = { cache: "no-store", redirect: "error" };
     const names = await this.listSaves(directory, options);
     for (const [index, name] of names.entries()) {
       try {
-        const file = await fetch(new URL(encodeURIComponent(name), directory), options);
-        if (!file.ok || Number(file.headers.get("Content-Length")) > this.limit) continue;
-        const doc = await this.read(await file.blob());
+        const doc = await this.readBuiltin(directory, name);
         const skipped = index ? "已跳过 " + index + " 份无效存档，" : "";
         return { doc, message: skipped + "已载入 save/" + name };
       } catch {
@@ -56,7 +59,7 @@ const MapIO = {
   },
 
   async read(file) {
-    if (file.size > this.limit) throw new Error("文件超过 32 MiB，无法导入");
+    if (file.size > MapFormat.limit) throw new Error("文件超过 32 MiB，无法导入");
     let data;
     try {
       data = JSON.parse(await file.text());
@@ -72,16 +75,18 @@ const MapIO = {
     return (base || "未命名星图") + ".json";
   },
 
+  snapshot(doc) {
+    return new Blob([doc.exportJSON()], { type: "application/json;charset=utf-8" });
+  },
+
   download(doc) {
-    const blob = new Blob([doc.exportJSON()], { type: "application/json;charset=utf-8" });
-    if (blob.size > this.limit) throw new Error("导出文件超过 32 MiB，无法再次导入");
+    const blob = this.snapshot(doc);
     const link = document.createElement("a");
     link.download = this.filename(doc.metadata.name);
     link.href = URL.createObjectURL(blob);
     try {
       document.body.append(link);
       link.click();
-      doc.markExported();
     } finally {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);

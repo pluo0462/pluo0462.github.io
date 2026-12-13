@@ -72,8 +72,7 @@ const SaveLibrary = (() => {
   }
 
   function snapshot(doc, name) {
-    const blob = new Blob([doc.exportJSON()], { type: "application/json" });
-    if (blob.size > MapIO.limit) throw new Error("本机副本超过 32 MiB");
+    const blob = MapIO.snapshot(doc);
     return { name, blob, stars: doc.galaxy.stars.length, routes: doc.galaxy.edges.length };
   }
 
@@ -129,10 +128,7 @@ function installLibrary(app, dialog) {
 
   async function load(entry, builtin) {
     if (!builtin) return MapIO.read(await SaveLibrary.read(entry));
-    const response = await fetch(new URL(encodeURIComponent(entry.name), directory), { cache: "no-store", redirect: "error" });
-    if (!response.ok || Number(response.headers.get("Content-Length")) > MapIO.limit)
-      throw new Error("内置地图无法读取或超过 32 MiB");
-    return MapIO.read(await response.blob());
+    return MapIO.readBuiltin(directory, entry.name);
   }
 
   async function browse(builtin = false) {

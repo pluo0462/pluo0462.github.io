@@ -28,7 +28,8 @@ Classic scripts share globals. Load dependencies before callers in `index.html`.
 ## Maps and Saves
 
 - An explicit `?seed=AT-01&count=80` generates a sector directly. A seed URL recreates the initial sector only. Keep edits in memory until the user saves a local copy or exports JSON.
-- `files/map-io.js` handles default loading and JSON transfer. `files/map-validator.js` validates imports. Preserve V1–V5 compatibility and test export followed by reimport. See `save/README.md` for format and naming details.
+- `core/map-validator.js` validates map and system data. `core/map-format.js` owns version selection, serialization, and the 32 MiB UTF-8 limit. Keep document operations independent of `files/`, Blob, and the DOM. Preserve V1–V5 compatibility and test export followed by reimport. See `save/README.md` for format and naming details.
+- `files/map-io.js` handles default loading and JSON transfer. Use `MapIO.readBuiltin` for repository maps and `MapIO.snapshot` for downloads and local copies. The file menu owns export acknowledgement. Cancelling confirmation during replacement must preserve the dirty state.
 - `files/save-library.js` manages read-only built-in maps and personal IndexedDB copies. Keep summary and content writes in one transaction and preserve version checks across tabs. `files/file-menu.js` and `files/file-dialog.js` handle file actions and prompts. `migration/` provides a separate legacy export tool.
 - The source `save/manifest.json` uses `"source": "directory"` for local development. Keep this configuration in the source tree. The Pages build writes a separate `files` array in the output directory. An empty array is a valid index.
 

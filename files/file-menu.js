@@ -4,9 +4,10 @@ function installFileMenu(app) {
   const dialog = (title, options) => fileDialog(app, title, options);
   const dimensions = galaxy => galaxy.width + " × " + galaxy.height;
 
-  function download() {
+  function download(markExported = true) {
     try {
       MapIO.download(app.doc);
+      if (markExported) app.doc.markExported();
       app.message("已发起 JSON 下载，请检查下载文件。");
       return true;
     } catch (error) {
@@ -16,22 +17,25 @@ function installFileMenu(app) {
   }
 
   app.replace = async (candidate, view, verify) => {
-    if (app.doc.dirty) {
+    const doc = app.doc, revision = doc.revision;
+    if (doc.dirty) {
       const answer = await dialog("当前星图尚未保存", {
         message: "「" + app.doc.metadata.name + "」存在未保存的修改。替换后将无法恢复。",
         choices: [["discard", "放弃修改", "danger"], ["save", "先导出 JSON"]],
       });
-      if (!answer) return;
+      if (!answer || app.doc !== doc || doc.revision !== revision) return;
       if (answer.action === "save") {
-        if (!download()) return;
+        if (!download(false)) return;
         const ready = await dialog("确认已获得文件", {
           message: "请检查下载文件。确认后才会替换当前星图。",
           choices: [["replace", "已获得文件，继续替换"]],
         });
-        if (!ready) return;
+        if (!ready || app.doc !== doc || doc.revision !== revision) return;
+        doc.markExported();
       }
     }
     if (verify) await verify();
+    if (app.doc !== doc || doc.revision !== revision) return;
     app.activate(candidate, view);
     app.message("已载入地图 · " + candidate.metadata.name);
   };

@@ -29,6 +29,7 @@ class MapDocument {
   }
 
   reset(metadata, generator, data, sourceVersion = 3, drawing = Drawing.empty()) {
+    MapFormat.serialize({ galaxy: data, drawing, metadata, generator }, false);
     this.drawing = drawing;
     this.sourceVersion = sourceVersion;
     this.galaxy = indexGalaxy(data);
@@ -70,18 +71,12 @@ class MapDocument {
     return this.reset(file.metadata, file.generator, { ...file.galaxy, stars }, file.version, file.drawing);
   }
 
-  exportVersion(galaxy = this.galaxy, drawing = this.drawing) {
-    if (Drawing.custom(drawing)) return 5;
-    return galaxy.stars.some(node => node.note) ? 4 : 3;
+  exportVersion() {
+    return MapFormat.version(this.galaxy, this.drawing);
   }
 
-  exportJSON(galaxy = this.galaxy, metadata = this.metadata, drawing = this.drawing) {
-    const { width, height, nextId, stars, edges } = galaxy;
-    return JSON.stringify({
-      format: "astral-atlas", version: this.exportVersion(galaxy, drawing),
-      ...(Drawing.custom(drawing) ? { drawing } : {}), metadata, generator: this.generator,
-      galaxy: { width, height, nextId, stars, edges: edges.map(({ a, b }) => ({ a, b })) },
-    }, null, 2);
+  exportJSON() {
+    return MapFormat.serialize(this);
   }
 
   get locallySaved() {
@@ -128,13 +123,6 @@ class MapDocument {
       record.after.metadata.name = command.name.trim();
       record.after.metadata.description = command.description;
     }
-    if (record.after.drawing || record.type === "updateNotes" || record.after.node?.note ||
-        (record.after.edges?.length && ["editRoutes", "removeStarAndReconnect"].includes(record.type))) {
-      const next = record.drawingOnly ? {} : MapCommands.applyRecord(this.galaxy, record, false);
-      const json = this.exportJSON({ ...this.galaxy, ...next }, record.after.metadata, record.after.drawing);
-      if (new Blob([json]).size > MapIO.limit) throw new Error("操作后文件超过 32 MiB，请减少内容");
-    }
-    record.after.revision = ++this.history.sequence;
     return this.apply(record);
   }
 
@@ -145,15 +133,20 @@ class MapDocument {
     if (!record) return null;
     const undo = action === "undo";
     const target = undo ? record.before : record.after;
-    if (target.drawing) this.drawing = { ...target.drawing, nextId: Math.max(this.drawing.nextId, target.drawing.nextId) };
-    if (!record.drawingOnly && record.type !== "metadata") {
-      const next = MapCommands.applyRecord(this.galaxy, record, undo);
-      this.galaxy = indexGalaxy({ ...this.galaxy, ...next });
-      if (record.type === "updateSystem") {
-        const { system } = record.after.node;
-        this.planetCounters.set(system.id, this.nextPlanetId(system));
-        this.beltCounters.set(system.id, this.nextBeltId(system));
-      }
+    const drawing = target.drawing ?
+      { ...target.drawing, nextId: Math.max(this.drawing.nextId, target.drawing.nextId) } : this.drawing;
+    const next = record.drawingOnly || record.type === "metadata" ? null :
+      MapCommands.applyRecord(this.galaxy, record, undo);
+    const galaxy = next ? { ...this.galaxy, ...next } : this.galaxy;
+    // 先检查候选数据，失败时保留原文档、修订号和重做分支。
+    MapFormat.serialize({ galaxy, drawing, metadata: target.metadata, generator: this.generator }, false);
+    if (next) this.galaxy = indexGalaxy(galaxy);
+    this.drawing = drawing;
+    if (!action) target.revision = ++this.history.sequence;
+    if (record.type === "updateSystem") {
+      const { system } = record.after.node;
+      this.planetCounters.set(system.id, this.nextPlanetId(system));
+      this.beltCounters.set(system.id, this.nextBeltId(system));
     }
     this.history.commit(record, action);
     this.metadata = target.metadata;
