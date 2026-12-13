@@ -1,5 +1,5 @@
 AtlasEditor.createOverlay = function (editor) {
-  const { el } = AtlasEditor;
+  const { el } = AtlasUI;
   const { distance } = SpatialGeometry;
   const world = el("world"), layer = el("preview");
   const active = new Set(), endpoints = [];

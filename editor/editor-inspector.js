@@ -1,6 +1,6 @@
 AtlasEditor.createInspector = function (editor) {
   const { state } = editor;
-  const { el } = AtlasEditor;
+  const { el, element, button, stats } = AtlasUI;
   const { checkPosition, prepareMove } = MapPlacement;
   const { star, route } = MapSelection;
   const { distance } = SpatialGeometry;
@@ -8,26 +8,6 @@ AtlasEditor.createInspector = function (editor) {
   let fields, addForm;
   const node = id => editor.galaxy.byId.get(id);
   const name = id => node(id).system.name;
-  function element(parent, tag, text, style) {
-    const child = document.createElement(tag);
-    if (text !== undefined) child.textContent = text;
-    if (style) child.className = style;
-    parent.append(child);
-    return child;
-  }
-  function button(parent, text, action, style) {
-    const item = element(parent, "button", text, style);
-    item.type = "button";
-    item.onclick = action;
-    return item;
-  }
-  function stats(rows, parent = panel) {
-    const list = element(parent, "dl");
-    for (const [key, value] of rows) {
-      element(list, "dt", key);
-      element(list, "dd", value);
-    }
-  }
   function dialog(title) {
     body.replaceChildren();
     el("modalTitle").textContent = title;
@@ -78,7 +58,7 @@ AtlasEditor.createInspector = function (editor) {
       };
     }
     const actions = element(form, "div", undefined, "pair");
-    const submit = element(actions, "button", id === undefined ? "创建恒星系" : "应用修改", "primary");
+    const submit = AtlasUI.submit(actions, id === undefined ? "创建恒星系" : "应用修改", "primary");
     const reset = button(actions, id === undefined ? "取消" : "放弃修改", () => {
       if (id === undefined) close();
       else discard();
@@ -180,7 +160,7 @@ AtlasEditor.createInspector = function (editor) {
     const { internal, external } = AtlasEditor.groupStats(galaxy, ids);
     const points = ids.map(id => node(id).position);
     const { left, right, top, bottom } = SpatialGeometry.bounds(points);
-    stats([["内部航线", internal], ["对外航线", external],
+    stats(panel, [["内部航线", internal], ["对外航线", external],
       ["范围", (right - left).toFixed(2) + " × " + (bottom - top).toFixed(2)]]);
     button(panel, "定位所选 (F)", () => editor.viewport.focus(points));
     const form = element(panel, "form");
@@ -199,7 +179,7 @@ AtlasEditor.createInspector = function (editor) {
     text.setAttribute("aria-label", "批量备注");
     const notice = element(form, "div", "", "notice");
     const actions = element(form, "div", undefined, "pair");
-    const apply = element(actions, "button", "应用偏移", "primary");
+    const apply = AtlasUI.submit(actions, "应用偏移", "primary");
     const reset = button(actions, "放弃修改", discard);
     const check = prepareMove(galaxy, ids);
     function update() {
@@ -256,14 +236,14 @@ AtlasEditor.createInspector = function (editor) {
     const analysis = NetworkAnalysis.analyze(galaxy);
     if (state.interaction?.kind === "link") {
       title.textContent = "创建航线";
-      stats([["起点", name(s.id)], ["航线方向", "双向"]]);
+      stats(panel, [["起点", name(s.id)], ["航线方向", "双向"]]);
       element(panel, "p", "选择另一个恒星系完成连接。再次点击起点或按 Esc 取消。");
       button(panel, "取消连线", () => editor.tool("select"));
       return;
     }
     if (!s) {
       title.textContent = "星域信息";
-      stats([
+      stats(panel, [
         ["星域种子", editor.seed], ["恒星系数量", galaxy.stars.length],
         ["航线数量", galaxy.edges.length], ["地图宽度", +galaxy.width.toFixed(2)],
         ["地图高度", +galaxy.height.toFixed(2)],
@@ -282,7 +262,7 @@ AtlasEditor.createInspector = function (editor) {
       const { system, position } = node(s.id);
       const { first, second } = system.generationSeed;
       fields = form(panel, position, s.id);
-      stats([["星系编号", s.id], ["行星数量", system.planets.length], ["小行星带", system.asteroidBelts.length],
+      stats(panel, [["星系编号", s.id], ["行星数量", system.planets.length], ["小行星带", system.asteroidBelts.length],
         ["生成种子", first + " · " + second],
         ["所属区域", analysis.componentById.get(s.id) + 1],
         ["关键星系", analysis.articulationPoints.has(s.id) ? "是" : "否"],
@@ -307,7 +287,7 @@ AtlasEditor.createInspector = function (editor) {
     } else {
       title.textContent = "航线属性";
       const bridge = analysis.bridgeByKey.get(NetworkAnalysis.key(s.a, s.b));
-      stats([
+      stats(panel, [
         ["端点 A", name(s.a)], ["端点 B", name(s.b)],
         ["航线距离", distance(node(s.a).position, node(s.b).position).toFixed(2)],
         ["航线方向", "双向"],
@@ -328,7 +308,7 @@ AtlasEditor.createInspector = function (editor) {
     }
   }
   return {
-    render, guard, add, remove, bindings, discard, element, button, stats, confirm,
+    render, guard, add, remove, bindings, discard, confirm,
     coords: point => fields?.coords?.(point),
     get adding() { return Boolean(addForm); },
     error(message) {

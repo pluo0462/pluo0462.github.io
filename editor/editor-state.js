@@ -1,5 +1,4 @@
 const AtlasEditor = {
-  el: id => document.getElementById(id),
   createState() {
     return {
       tool: "select", selection: null, interaction: null, draft: null,

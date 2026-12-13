@@ -1,6 +1,6 @@
 AtlasEditor.drawingInteraction = function (ctx) {
   const { editor, active, ui, open, object, render, controls, execute, report, map, locked, art } = ctx;
-  const { state, inspector } = editor, { el } = AtlasEditor, geo = DrawingGeometry;
+  const { state, inspector } = editor, { el } = AtlasUI, geo = DrawingGeometry;
   const get = target => Drawing.find(editor.app.doc.drawing, +target.closest("[data-art]")?.dataset.art);
   const snap = (p, e) => geo.snap(p, ui.grid, e.altKey);
   const cancel = () => open(ui.mode || ui.edit || ui.draft ? state.selection : null);

@@ -1,18 +1,11 @@
 Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app, signal) {
-  const $ = id => document.getElementById(id);
+  const { el: $, element, button, stats } = AtlasUI;
   const chart = $("orbits");
   const archive = !chart;
   const { params } = app;
   const galaxy = app.doc.galaxy;
   let profile, bodies, selected, editor, currentId;
   const labels = ["概况", "环境", "资源", "宜居度", "特殊地貌"];
-
-  function element(tag, text, parent) {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    parent.append(node);
-    return node;
-  }
 
   function bodyParams(body) {
     return { planet: body?.kind === "planet" ? body.id : null, belt: body?.kind === "belt" ? body.id : null };
@@ -57,13 +50,14 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
     const points = drawSystemOrbits(chart, profile, bodies);
     bodies.forEach((body, i) => {
       const { marker, orbit, caption } = points[i];
-      const card = element("button", "", $("cards"));
+      const choose = () => editor.choose(i);
+      const card = button($("cards"), "", choose);
+      marker.onclick = choose;
       card.dataset.index = i;
       drawBodyThumbnail(card, body, i);
-      element("b", caption, card);
-      element("span", body.label, card);
+      element(card, "b", caption);
+      element(card, "span", body.label);
       for (const control of [card, marker]) {
-        control.onclick = () => editor.choose(i);
         if (orbit) {
           control.onmouseenter = () => orbit.classList.add("hover");
           control.onmouseleave = () => orbit.classList.remove("hover");
@@ -124,7 +118,7 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
       } else if (!belt) $("rating").textContent = "宜居度 · 不适用";
       const tabs = belt ? ["概况", "分布", "资源"] : labels.slice(0, archive ? 5 : 3);
       tabs.forEach((name, i) => {
-        element("button", name, $("tabs")).onclick = () => showFacts(body, i);
+        button($("tabs"), name, () => showFacts(body, i));
       });
     }
     showFacts(body, belt && editor?.draft ? 2 : 0);
@@ -132,14 +126,13 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
   }
 
   function meter(parent, title, value, suffix = "") {
-    const row = element("div", "", parent);
-    row.className = "meter";
-    element("span", title, row);
-    const bar = element("progress", "", row);
+    const row = element(parent, "div", undefined, "meter");
+    element(row, "span", title);
+    const bar = element(row, "progress", "");
     bar.max = 100;
     bar.value = value;
     bar.setAttribute("aria-label", title);
-    element("b", value + suffix, row);
+    element(row, "b", value + suffix);
   }
 
   function showFacts(body, tab) {
@@ -147,11 +140,7 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
     const facts = $("facts");
     facts.replaceChildren();
     function rows(values) {
-      const list = element("dl", "", facts);
-      for (const [key, value] of Object.entries(values)) {
-        element("dt", key, list);
-        element("dd", value, list);
-      }
+      stats(facts, Object.entries(values));
     }
     if (!selected) {
       const giants = profile.planets.filter(p => p.giant).length;
@@ -179,7 +168,7 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
       });
       if (tab === 2) {
         const entries = Object.entries(body.resources);
-        element("p", "主要资源 · " + entries.reduce((a, b) => a[1] >= b[1] ? a : b)[0], facts);
+        element(facts, "p", "主要资源 · " + entries.reduce((a, b) => a[1] >= b[1] ? a : b)[0]);
         for (const [key, amount] of entries) meter(facts, key, amount);
       }
       return;
@@ -200,13 +189,13 @@ Atlas.views.system = Atlas.views.planet = Atlas.views.belt = function mount(app,
     if (tab === 2 || (tab === 3 && habitability)) {
       const data = tab === 2 ? body.resources : habitability.scores;
       for (const [name, value] of Object.entries(data)) meter(facts, name, value);
-      if (tab === 3 && !env.water) element("p", "缺少地表液态水，综合评分最高为 39 分。", facts);
-    } else if (tab === 3) element("p", "巨行星没有可供评估的固体表面。", facts);
+      if (tab === 3 && !env.water) element(facts, "p", "缺少地表液态水，综合评分最高为 39 分。");
+    } else if (tab === 3) element(facts, "p", "巨行星没有可供评估的固体表面。");
     if (tab === 4) {
-      if (!body.features.length) element("p", "尚未发现特殊地貌。", facts);
+      if (!body.features.length) element(facts, "p", "尚未发现特殊地貌。");
       for (const feature of body.features) {
-        element("h3", feature, facts);
-        element("p", AtlasProfile.featureNotes[feature], facts);
+        element(facts, "h3", feature);
+        element(facts, "p", AtlasProfile.featureNotes[feature]);
       }
     }
   }

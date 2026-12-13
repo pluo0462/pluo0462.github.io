@@ -406,12 +406,14 @@ test("Pages 发布生成独立索引，项目子路径无需目录列表即可�
   const buildPages = require("../scripts/build-pages");
   const root = mkdtempSync(join(require("node:os").tmpdir(), "atlas-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ["core", "editor", "files", "migration", "paint", "save", "save/sub.json"]) {
+  for (const folder of ["core", "editor", "files", "migration", "paint", "ui", "save", "save/sub.json"]) {
     mkdirSync(join(root, folder));
   }
   const output = join(root, "site");
   writeFileSync(join(root, "paint", "svg.js"), "// 绘图");
   writeFileSync(join(root, "paint", "star-art.test.js"), "// 测试");
+  writeFileSync(join(root, "ui", "dom.js"), "// 公共界面");
+  writeFileSync(join(root, "ui", "controls.test.js"), "// 测试");
   const manifest = join(root, "save", "manifest.json");
   const local = '{"source":"directory"}';
   writeFileSync(manifest, local);
@@ -421,6 +423,8 @@ test("Pages 发布生成独立索引，项目子路径无需目录列表即可�
   assert.deepEqual(buildPages(root, output), ["2 星#%.json", "10.json"]);
   assert.equal(readFileSync(join(output, "paint", "svg.js"), "utf8"), "// 绘图");
   assert.throws(() => readFileSync(join(output, "paint", "star-art.test.js")), { code: "ENOENT" });
+  assert.equal(readFileSync(join(output, "ui", "dom.js"), "utf8"), "// 公共界面");
+  assert.throws(() => readFileSync(join(output, "ui", "controls.test.js")), { code: "ENOENT" });
   assert.equal(readFileSync(manifest, "utf8"), local);
   const requests = [];
   const io = vm.runInNewContext(scripts.at(-1) + "\nMapIO", {

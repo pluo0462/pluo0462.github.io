@@ -1,5 +1,5 @@
 AtlasEditor.drawingOverlay = function ({ editor, ui, map, active, object, locked }) {
-  const group = AtlasEditor.el("drawingHandles");
+  const group = AtlasUI.el("drawingHandles");
   function outline(v, color, closed) {
     addSvg(group, closed ? "polygon" : "polyline", {
       points: v.map(p => p.x + "," + p.y).join(" "), fill: closed ? color + "22" : "none",

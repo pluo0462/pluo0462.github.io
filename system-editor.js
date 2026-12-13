@@ -1,5 +1,5 @@
 function createSystemEditor(app, signal, view) {
-  const $ = id => document.getElementById(id);
+  const { el: $ } = AtlasUI;
   const hint = $("orbitHint");
   const browseHint = hint.textContent;
   const editHint = "拖动行星调整轨道 · Shift 锁定距离 · Alt 锁定角度";

@@ -1,5 +1,5 @@
 AtlasEditor.installSearch = function (editor) {
-  const { el } = AtlasEditor;
+  const { el, element, button } = AtlasUI;
   const { star } = MapSelection;
   const input = el("lookup"), list = el("matches");
   let timer, index = -1, results = [];
@@ -38,14 +38,10 @@ AtlasEditor.installSearch = function (editor) {
     list.hidden = false;
     index = -1;
     for (const item of results) {
-      const button = document.createElement("button");
-      button.textContent = item.system.name + "  #" + item.id + " · " + editor.galaxy.neighbors[item.id].length + " 条航线";
-      button.onclick = () => choose(item.id);
-      list.append(button);
+      const label = item.system.name + "  #" + item.id + " · " + editor.galaxy.neighbors[item.id].length + " 条航线";
+      button(list, label, () => choose(item.id));
     }
-    const note = document.createElement("small");
-    note.textContent = hits.length + " 个匹配" + (hits.length > 50 ? " · 显示前 50 个" : "");
-    list.append(note);
+    element(list, "small", hits.length + " 个匹配" + (hits.length > 50 ? " · 显示前 50 个" : ""));
   }
   input.oninput = () => {
     clearTimeout(timer);

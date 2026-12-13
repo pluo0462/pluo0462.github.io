@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 24
       - name: 运行测试
-        run: node --test core/map-format.test.js files/map-io.test.js core/map-commands.test.js core/map-placement.test.js core/drawing-commands.test.js core/map-selection.test.js core/spatial-geometry.test.js editor/editor.test.js editor/network-analysis.test.js editor/batch.test.js editor/drawing.test.js system-profile.test.js paint/star-art.test.js
+        run: node --test ui/dom.test.js ui/controls.test.js core/map-format.test.js files/map-io.test.js core/map-commands.test.js core/map-placement.test.js core/drawing-commands.test.js core/map-selection.test.js core/spatial-geometry.test.js editor/editor.test.js editor/network-analysis.test.js editor/batch.test.js editor/drawing.test.js system-profile.test.js paint/star-art.test.js
       - name: 生成静态站点和存档索引
         run: node scripts/build-pages.js "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v5

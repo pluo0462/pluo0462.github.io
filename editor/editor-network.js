@@ -1,8 +1,7 @@
 AtlasEditor.createNetwork = function (editor) {
   const { state, signal, inspector, app } = editor;
-  const { el } = AtlasEditor;
+  const { el, element, button, stats } = AtlasUI;
   const { star, route } = MapSelection;
-  const { element, button, stats } = inspector;
   const panel = el("network"), title = el("panelTitle");
   const { paint, line, viewChanged, colors } = AtlasEditor.createNetworkOverlay(editor);
   const analysis = () => NetworkAnalysis.analyze(editor.galaxy);
@@ -109,8 +108,8 @@ AtlasEditor.createNetwork = function (editor) {
     const summary = section(panel, "网络概况", true);
     element(summary, "strong", !s.starCount ? "暂无星系" :
       s.componentCount === 1 ? "全部连通" : s.componentCount + " 个独立区域", "net-status");
-    stats([["星系 / 航线", s.starCount + " / " + s.edgeCount], ["平均直连数量", s.averageDegree.toFixed(2)],
-      ["独立环路", s.cycleRank], ["总长度", s.totalLength.toFixed(2)]], summary);
+    stats(summary, [["星系 / 航线", s.starCount + " / " + s.edgeCount], ["平均直连数量", s.averageDegree.toFixed(2)],
+      ["独立环路", s.cycleRank], ["总长度", s.totalLength.toFixed(2)]]);
     const regions = section(summary, "连通区域 · " + s.componentCount);
     page(regions, a.components, (list, group, i) => {
       const row = button(list, areaName(i) + " · " + group.ids.length + " 星系 · " + group.edgeCount + " 航线", () => {
@@ -221,7 +220,7 @@ AtlasEditor.createNetwork = function (editor) {
     const before = analysis().components.length;
     preview({ ...base, addEdges: edges });
     if (!base.groups && edges.length) fitPreview(edges.flatMap(e => [e.a, e.b]));
-    stats([["预计新增", count + " 条"], ["新增总长度", length.toFixed(2)], ["连通区域", before + " → " + regions]], parent);
+    stats(parent, [["预计新增", count + " 条"], ["新增总长度", length.toFixed(2)], ["连通区域", before + " → " + regions]]);
     if (count > NetworkAnalysis.limit) {
       if (base.originId == null) editor.viewport.fit();
       element(parent, "p", "超过单次 5000 条上限，请缩小范围或减少连接数量。", "notice");

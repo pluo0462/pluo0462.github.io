@@ -1,6 +1,7 @@
 function installFileMenu(app) {
-  const menu = document.getElementById("files");
-  const picker = document.getElementById("openFile");
+  const { el, element, button } = AtlasUI;
+  const menu = el("files");
+  const picker = el("openFile");
   const dialog = (title, options) => fileDialog(app, title, options);
   const dimensions = galaxy => galaxy.width + " × " + galaxy.height;
 
@@ -90,7 +91,7 @@ function installFileMenu(app) {
     if (!file || app.busy) return;
     picker.value = "";
     app.busy = true;
-    const outlet = document.getElementById("outlet");
+    const outlet = el("outlet");
     outlet.inert = true;
     try {
       const candidate = await MapIO.read(file);
@@ -116,25 +117,18 @@ function installFileMenu(app) {
   };
 
   const actions = { picture: () => app.current?.exportMap ? app.current.exportMap() :
-    AtlasEditor.exportDialog(app, app.view === "overview" ? document.getElementById("overviewMap") : null),
+    AtlasEditor.exportDialog(app, app.view === "overview" ? el("overviewMap") : null),
     library: installLibrary(app, dialog), empty: createEmpty, generate, properties, import: () => picker.click(), export: download };
   // 新增星系和地图属性有自己的模态表单，提示期间保留原表单和输入焦点。
   function exportFromForm(form) {
-    if (document.getElementById("exportPrompt")) return;
+    if (el("exportPrompt")) return;
     const prompt = document.createElement("dialog");
     prompt.id = "exportPrompt";
     prompt.setAttribute("aria-label", "当前属性尚未应用");
-    const title = document.createElement("h2");
-    title.textContent = "当前属性尚未应用";
-    const actions = document.createElement("div");
-    actions.className = "file-actions";
-    prompt.append(title, actions);
+    element(prompt, "h2", "当前属性尚未应用");
+    const actions = element(prompt, "div", undefined, "file-actions");
     for (const [key, text] of [["cancel", "取消"], ["discard", "放弃修改后导出"], ["apply", "应用后导出"]]) {
-      const button = document.createElement("button");
-      button.textContent = text;
-      if (key === "apply") button.className = "primary";
-      button.onclick = () => prompt.close(key);
-      actions.append(button);
+      button(actions, text, () => prompt.close(key), key === "apply" ? "primary" : "");
     }
     prompt.onclose = () => {
       prompt.remove();
@@ -164,8 +158,8 @@ function installFileMenu(app) {
     }, action === "export");
   }
   menu.onclick = event => {
-    const button = event.target.closest("[data-file]");
-    if (button) run(button.dataset.file);
+    const target = event.target.closest("[data-file]");
+    if (target) run(target.dataset.file);
   };
   document.addEventListener("click", event => {
     if (!menu.contains(event.target)) menu.open = false;

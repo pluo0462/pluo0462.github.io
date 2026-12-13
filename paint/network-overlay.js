@@ -1,6 +1,6 @@
 AtlasEditor.createNetworkOverlay = function (editor) {
   const { state, overlay, signal } = editor;
-  const { el } = AtlasEditor;
+  const { el } = AtlasUI;
   const map = el("overviewMap"), layer = el("analysisLayer"), proposal = el("proposal");
   const colors = ["#8cc8ff", "#f2c78c", "#c7a3ff", "#77dfba", "#ff99bc", "#b4dd79"];
   const position = id => editor.galaxy.byId.get(id).position;

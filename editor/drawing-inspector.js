@@ -1,7 +1,8 @@
 AtlasEditor.drawingInspector = function (ctx) {
   const { editor, panel, ui, open, render, object, locked, execute, art, controls, report } = ctx;
   const { inspector, app, state } = editor, { doc } = app;
-  const { element: add, button, stats, guard, confirm } = inspector;
+  const { element: add, button, stats } = AtlasUI;
+  const { guard, confirm } = inspector;
   const geo = DrawingGeometry;
   function section(title) {
     const box = add(panel, "details");
@@ -91,7 +92,7 @@ AtlasEditor.drawingInspector = function (ctx) {
         choices.push([d.layers.length === 1 ? "清空内容" : "一并删除", () => execute({ type: "removeLayer", id }), "danger"]);
         confirm("处理图层「" + l.name + "」", [n + " 条文字 · " + (list.length - n) + " 个区域"], choices);
         if (choices.length > 2) {
-          const body = AtlasEditor.el("modalBody");
+          const body = AtlasUI.el("modalBody");
           dest = field(body, "移动到", targets[0].id, targets.map(t => [t.id, t.name]));
           body.append(body.querySelector(".choices"));
         }
@@ -167,7 +168,7 @@ AtlasEditor.drawingInspector = function (ctx) {
         "number", null, null, "anchor");
     }
     const actions = pair(group);
-    const submit = add(actions, "button", fresh ? region ? "创建区域" : "创建文字" : "应用修改", "primary");
+    const submit = AtlasUI.submit(actions, fresh ? region ? "创建区域" : "创建文字" : "应用修改", "primary");
     button(actions, "放弃修改", () => open(state.selection));
     const summary = add(parent, "div");
     function update() {
@@ -186,8 +187,8 @@ AtlasEditor.drawingInspector = function (ctx) {
           const ids = geo.members(doc.galaxy, o.vertices);
           const info = geo.metrics(o.vertices), routes = AtlasEditor.groupStats(doc.galaxy, ids);
           summary.replaceChildren();
-          stats([["顶点", o.vertices.length], ["面积", info.area.toFixed(2)], ["周长", info.perimeter.toFixed(2)],
-            ["包含星系", ids.length], ["内部航线", routes.internal], ["对外航线", routes.external]], summary);
+          stats(summary, [["顶点", o.vertices.length], ["面积", info.area.toFixed(2)], ["周长", info.perimeter.toFixed(2)],
+            ["包含星系", ids.length], ["内部航线", routes.internal], ["对外航线", routes.external]]);
           if (count) count.textContent = "所选 " + ui.hull.length + " · 额外包含 " + (ids.length - ui.hull.length);
         }
         if (!fresh) art().update(o);
@@ -206,8 +207,8 @@ AtlasEditor.drawingInspector = function (ctx) {
       const v = original.vertices, ids = geo.members(doc.galaxy, v);
       const { area, perimeter } = geo.metrics(v);
       const { internal, external } = AtlasEditor.groupStats(doc.galaxy, ids);
-      stats([["顶点", v.length], ["面积", area.toFixed(2)], ["周长", perimeter.toFixed(2)],
-        ["包含星系", ids.length], ["内部航线", internal], ["对外航线", external]], summary);
+      stats(summary, [["顶点", v.length], ["面积", area.toFixed(2)], ["周长", perimeter.toFixed(2)],
+        ["包含星系", ids.length], ["内部航线", internal], ["对外航线", external]]);
       if (!fresh) {
         action(parent, ui.edit ? "结束顶点编辑" : "编辑顶点", () => {
           ui.edit = !ui.edit;

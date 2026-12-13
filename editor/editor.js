@@ -1,5 +1,5 @@
 Atlas.views.editor = function mount(app, signal) {
-  const { el } = AtlasEditor;
+  const { el } = AtlasUI;
   const { star } = MapSelection;
   const { doc } = app;
   const { seed } = doc.generator;

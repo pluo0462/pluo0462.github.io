@@ -1,6 +1,6 @@
 AtlasEditor.createMeasure = function (editor) {
   const { state } = editor;
-  const { element, button, stats } = editor.inspector;
+  const { element, button, stats } = AtlasUI;
   function point(id, coords) {
     return id === null ? coords : { id, ...editor.galaxy.byId.get(id).position };
   }
@@ -27,9 +27,9 @@ AtlasEditor.createMeasure = function (editor) {
     } else {
       const { dx, dy, d, path, length } = NetworkAnalysis.measure(editor.galaxy, from, to);
       const signed = n => (n > 0 ? "+" : "") + n.toFixed(2);
-      stats([["起点", name(from)], ["终点", name(to)], ["直线距离", d.toFixed(2)],
-        ["X 轴差值", signed(dx)], ["Y 轴差值", signed(dy)]], panel);
-      if (path?.length) stats([["最少跳数", path.length - 1], ["对应航程", length.toFixed(2)]], panel);
+      stats(panel, [["起点", name(from)], ["终点", name(to)], ["直线距离", d.toFixed(2)],
+        ["X 轴差值", signed(dx)], ["Y 轴差值", signed(dy)]]);
+      if (path?.length) stats(panel, [["最少跳数", path.length - 1], ["对应航程", length.toFixed(2)]]);
       else if (path) element(panel, "p", "当前没有可达航线");
       if (path && from.id !== to.id && !editor.galaxy.neighbors[from.id].includes(to.id))
         button(panel, "创建直连航线", () => editor.network.direct(from.id, to.id, d), "primary");

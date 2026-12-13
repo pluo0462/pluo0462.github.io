@@ -1,5 +1,5 @@
 Atlas.views.planner = function mount(app, signal) {
-  const el = (id) => document.getElementById(id);
+  const { el, element } = AtlasUI;
   const map = el("map"),
     world = el("world");
   const { galaxy } = app.doc;
@@ -98,26 +98,18 @@ Atlas.views.planner = function mount(app, signal) {
           ? "选择起点，查看可达范围"
           : "更换起点可查看其他星系的可达范围";
       if (distances.size) {
-        const title = document.createElement("b");
-        title.textContent =
-          limit + " 跳以内可达 " + (distances.size - 1) + " 个其他星系";
-        result.append(title);
+        element(result, "b", limit + " 跳以内可达 " + (distances.size - 1) + " 个其他星系");
         const groups = [];
         for (const [id, hops] of distances)
           (groups[hops] ??= []).push(byId.get(id).system.name);
         groups.forEach((names, hops) => {
-          const row = document.createElement("p");
-          row.textContent = hops + " 跳 · " + names.join("、");
-          result.append(row);
+          element(result, "p", hops + " 跳 · " + names.join("、"));
         });
       }
     }
     if (path.length) {
-      const title = document.createElement("b"),
-        list = document.createElement("p");
-      title.textContent = path.length - 1 + " 次跳跃";
-      list.textContent = path.map((id) => byId.get(id).system.name).join(" → ");
-      result.append(title, list);
+      element(result, "b", path.length - 1 + " 次跳跃");
+      element(result, "p", path.map((id) => byId.get(id).system.name).join(" → "));
     }
   }
   function select(id) {

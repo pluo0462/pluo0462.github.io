@@ -143,20 +143,16 @@ function installLibrary(app, dialog) {
       message: warning || (!entries.length ? "暂无存档" : builtin ? "内置地图只读，打开前可预览详情。" :
         "副本仅保存在此浏览器，请定期导出 JSON 备份。"),
       content(form, make) {
-        const list = make(form, "div");
-        list.className = "save-list";
+        const list = make(form, "div", undefined, "save-list");
         entries.forEach((entry, index) => {
           const row = make(list, "section");
           make(row, "strong", entry.name);
           if (!builtin) make(row, "small", new Date(entry.updated).toLocaleString("zh-CN") +
             " · " + entry.stars + " 星系 · " + entry.routes + " 航线 · " + size(entry.size));
-          const actions = make(row, "div");
-          actions.className = "file-actions";
+          const actions = make(row, "div", undefined, "file-actions");
           for (const [key, label] of [["open", "打开"], ["copy", "复制"], ["download", "下载 JSON"],
             ...builtin ? [] : [["overwrite", "覆盖"], ["delete", "删除"]]]) {
-            const button = make(actions, "button", label);
-            button.value = key + ":" + index;
-            if (key === "delete") button.className = "danger";
+            AtlasUI.submit(actions, label, key === "delete" ? "danger" : "").value = key + ":" + index;
           }
         });
       },
@@ -193,7 +189,7 @@ function installLibrary(app, dialog) {
   }
 
   return async function library() {
-    const outlet = document.getElementById("outlet");
+    const outlet = AtlasUI.el("outlet");
     outlet.inert = true;
     app.busy = true;
     try {

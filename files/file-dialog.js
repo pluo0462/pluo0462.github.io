@@ -1,13 +1,8 @@
 // 所有用户输入都以纯文本显示。关闭或按 Esc 等同取消。
 function fileDialog(app, title, { fields = [], rows = [], content, message, choices, validate } = {}) {
-  const dialog = document.getElementById("fileDialog");
+  const { el, element: make, button, submit, stats } = AtlasUI;
+  const dialog = el("fileDialog");
   if (dialog.open || dialog.onclose) return Promise.resolve(null);
-  const make = (parent, tag, value) => {
-    const node = document.createElement(tag);
-    if (value !== undefined) node.textContent = value;
-    parent.append(node);
-    return node;
-  };
   dialog.replaceChildren();
   make(dialog, "h2", title).id = "fileTitle";
   const form = make(dialog, "form");
@@ -25,26 +20,15 @@ function fileDialog(app, title, { fields = [], rows = [], content, message, choi
     }
     input.value = value;
   }
-  if (rows.length) {
-    const list = make(form, "dl");
-    for (const [label, text] of rows) {
-      make(list, "dt", label);
-      make(list, "dd", text);
-    }
-  }
+  if (rows.length) stats(form, rows);
   content?.(form, make);
   if (message) make(form, "p", message);
   const error = make(form, "div");
   error.setAttribute("role", "alert");
-  const actions = make(form, "div");
-  actions.className = "file-actions";
-  const cancel = make(actions, "button", "取消");
-  cancel.type = "button";
-  cancel.onclick = () => dialog.close();
+  const actions = make(form, "div", undefined, "file-actions");
+  button(actions, "取消", () => dialog.close());
   for (const [value, label, style] of choices) {
-    const button = make(actions, "button", label);
-    button.value = value;
-    button.className = style ?? "primary";
+    submit(actions, label, style ?? "primary").value = value;
   }
   form.oninput = () => {
     app.fileDraft = fields.some(([key, , value]) => form.elements.namedItem(key).value !== String(value));

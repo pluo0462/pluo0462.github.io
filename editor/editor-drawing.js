@@ -1,6 +1,6 @@
 AtlasEditor.createDrawing = function (editor) {
   const { state, inspector, app, overlay } = editor;
-  const { el } = AtlasEditor, { doc } = app;
+  const { el } = AtlasUI, { doc } = app;
   const map = el("overviewMap"), panel = el("drawing");
   const ui = state.drawing = { points: [], grid: MapGrid.defaults(), layer: null, expanded: new Set(), folded: new Set() };
   const active = () => state.panelTab === "drawing";

@@ -1,5 +1,5 @@
 AtlasEditor.interaction = function (editor) {
-  const { el } = AtlasEditor;
+  const { el } = AtlasUI;
   const { checkPosition, prepareMove } = MapPlacement;
   const { star, route } = MapSelection;
   const { state, overlay, inspector } = editor;

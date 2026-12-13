@@ -27,7 +27,7 @@ function fixture() {
       createElement: () => ({ click() {}, remove() {} }),
     },
   });
-  for (const file of ["map-io.js", "save-library.js", "file-menu.js"])
+  for (const file of ["../ui/dom.js", "../ui/controls.js", "map-io.js", "save-library.js", "file-menu.js"])
     vm.runInContext(readFileSync(join(__dirname, file), "utf8"), context, { filename: file });
   vm.runInContext("installFileMenu(app)", context);
   const { MapIO, SaveLibrary } = vm.runInContext("({ MapIO, SaveLibrary })", context);

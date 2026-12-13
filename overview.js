@@ -1,17 +1,18 @@
 Atlas.views.overview = function mount(app, signal) {
+  const { el } = AtlasUI;
   const { galaxy, generator } = app.doc;
   const { seed, baseCount } = generator;
   function systemHref(id) {
     return app.href("system", { star: id });
   }
 
-  document.getElementById("count").textContent =
+  el("count").textContent =
     galaxy.stars.length + " 个星系 · " + galaxy.edges.length + " 条航线";
-  const renderMap = createStarMap(document.getElementById("world"), galaxy, systemHref);
+  const renderMap = createStarMap(el("world"), galaxy, systemHref);
   const layoutLabels = renderMap({ drawing: app.doc.drawing });
   let showMinorLabels = false;
   layoutLabels();
-  const setBounds = createMapViewport(document.getElementById("overviewMap"), (scale) => {
+  const setBounds = createMapViewport(el("overviewMap"), (scale) => {
     const show = scale >= 1.7;
     if (show !== showMinorLabels) layoutLabels("", show);
     showMinorLabels = show;
@@ -19,17 +20,17 @@ Atlas.views.overview = function mount(app, signal) {
   signal.addEventListener("abort", layoutLabels.dispose, { once: true });
   setBounds(galaxy);
 
-  const seedInput = document.getElementById("seed");
-  const countInput = document.getElementById("starCount");
+  const seedInput = el("seed");
+  const countInput = el("starCount");
   seedInput.value = seed;
   countInput.value = baseCount || 80;
 
   function openSector(nextSeed, nextCount) {
     app.replace(new MapDocument().createGenerated(nextSeed, nextCount), "overview");
   }
-  document.getElementById("generate").onclick = () => {
+  el("generate").onclick = () => {
     if (!countInput.validity.valid) {
-      document.getElementById("settings").open = true;
+      el("settings").open = true;
       countInput.reportValidity();
       return;
     }
