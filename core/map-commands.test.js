@@ -1,0 +1,62 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const vm = require("node:vm");
+
+// 只加载地图数据和文件处理脚本，确保命令与回放无需视图或编辑器。
+const context = vm.createContext({ crypto, structuredClone, Blob });
+for (const file of [
+  "star-system", "galaxy-generator", "galaxy", "core/spatial-geometry", "core/map-selection",
+  "core/map-placement", "core/network-analysis", "core/drawing-geometry", "core/drawing-commands",
+  "core/map-commands", "core/map-history", "files/map-validator", "core/map-document", "files/map-io",
+]) {
+  const filename = join(__dirname, "..", file + ".js");
+  vm.runInContext(readFileSync(filename, "utf8"), context, { filename });
+}
+const { MapDocument, MapSelection, Drawing } = vm.runInContext("({ MapDocument, MapSelection, Drawing })", context);
+
+test("无界面文档可编辑星系、连接航线、回放及重新读取当前地图", () => {
+  const doc = new MapDocument().createGenerated("AT-01", 80);
+  const added = doc.execute({ type: "addStar", name: "太阳系", position: { x: 10, y: 10 } });
+  assert.deepEqual(added.selection, MapSelection.star(80));
+  const system = structuredClone(doc.galaxy.byId.get(80).system);
+  system.primaryStar.spectralType = "G";
+  system.name = "太阳系北站";
+  doc.execute({ type: "updateSystem", id: 80, system }, added.selection);
+  doc.execute({ type: "moveStar", id: 80, position: { x: 20, y: 10 } });
+  doc.execute({ type: "addRoute", a: 80, b: 0 }, added.selection);
+  const snapshot = doc.exportJSON();
+  assert.deepEqual(doc.undo().selection, added.selection);
+  assert.equal(doc.galaxy.neighbors[80].length, 0);
+  assert.deepEqual(doc.redo().selection, MapSelection.route(0, 80));
+  assert.equal(doc.exportJSON(), snapshot);
+  const restored = new MapDocument().importJSON(JSON.parse(snapshot));
+  assert.equal(restored.galaxy.byId.get(80).system.name, "太阳系北站");
+  assert.equal(restored.exportJSON(), snapshot);
+});
+
+test("批量命令失败保留历史分支，删除与解绑同一步回放", () => {
+  const doc = new MapDocument().createEmpty("测试星图");
+  for (const x of [0, 50, 100, 150])
+    doc.execute({ type: "addStar", name: "星" + x, position: { x, y: 10 } });
+  doc.execute({ type: "editRoutes", addEdges: [{ a: 1, b: 2 }, { a: 0, b: 3 }, { a: 0, b: 1 }] });
+  doc.execute({ type: "addAnnotation", object: {
+    layerId: 2, text: "北站", style: Drawing.textStyle, anchor: { type: "star", starId: 1, dx: 1, dy: 2 },
+  } });
+  const ids = [1, 2], selection = MapSelection.normalize(doc.galaxy, ids);
+  doc.execute({ type: "updateNotes", ids, text: "边界", mode: "replace" });
+  doc.execute({ type: "moveStars", ids, delta: { x: 5, y: 0 } });
+  const original = doc.exportJSON(), revision = doc.revision;
+  doc.execute({ type: "removeStars", ids }, selection);
+  const removed = doc.exportJSON();
+  assert.equal(doc.drawing.annotations[0].anchor.type, "point");
+  assert.equal(doc.galaxy.edges.length, 1);
+  assert.deepEqual(doc.undo().selection, selection);
+  assert.throws(() => doc.execute({ type: "moveStars", ids, delta: { x: 45, y: 0 } }), /重合/);
+  assert.throws(() => doc.execute({ type: "editRoutes", addEdges: [{ a: 0, b: 2 }, { a: 2, b: 1 }] }), /重复/);
+  assert.equal(doc.revision, revision);
+  assert.equal(doc.exportJSON(), original);
+  doc.redo();
+  assert.equal(doc.exportJSON(), removed);
+});

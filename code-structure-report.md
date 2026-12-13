@@ -1,10 +1,10 @@
 # Astral Atlas 代码结构与改进报告
 
-> **前三期重构已完成。** [空间计算](core/spatial-geometry.js)、[共享选区](core/map-selection.js)和[制图命令](core/drawing-commands.js)已归入核心层。几何计算、星系详情提交和制图数据处理均已解除对编辑器工具的直接依赖。普通星系和航线命令仍经 `AtlasEditor.command` 与 `applyRecord` 执行，批处理仍在编辑器层。当前 9 个 Node 测试文件共 77 项测试通过。下文保留重构前的分析基线和问题记录，存档问题未在本轮修复。
+> **前四期重构已完成。** [空间计算](core/spatial-geometry.js)、[共享选区](core/map-selection.js)和[制图命令](core/drawing-commands.js)已归入核心层。几何计算、星系详情提交和制图数据处理均已解除对编辑器工具的直接依赖。第四期将[位置预检](core/map-placement.js)及[星系、航线、批量命令和回放](core/map-commands.js)迁入核心层。文档操作无需加载编辑器脚本。当前 11 个 Node 测试文件共 81 项测试通过。下文保留重构前的分析基线和问题记录，存档问题未在本轮修复。
 
 详见配套的[逐文件职责、耦合与函数复用报告](code-dependency-report.md)，可直接查阅各文件用途、共享函数定义、调用位置与修改后的回归范围。
 
-分析基线为 Git 提交 `d49404a`，运行环境为 Node.js 24.20.0。正文记录当时的分析和建议，源码链接已按前三期重构调整。
+分析基线为 Git 提交 `d49404a`，运行环境为 Node.js 24.20.0。正文记录当时的分析和建议，源码链接已按前四期重构调整。
 
 ## 1. 结论与决策
 
@@ -88,7 +88,7 @@ flowchart TD
 
 **复现**。用 `AT-01` 和 80 个星系生成地图。编号 0 的「玄原」有至少两颗行星。保留第一颗的自动名称，通过 `updateSystem` 将第二颗命名为 `New I`。此时导出再导入成功。随后通过 `updateStar` 将星系改名为 `New`，位置不变。再次导出并导入，得到「第 1 个星系行星名称重复：New I」。
 
-**原因**。[星图属性表单](editor/editor-inspector.js#L70) 发出 `updateStar`。[命令处理](editor/editor-commands.js#L102) 在 `updateSystem` 中校验天体，但普通改名只检查星系名称并重建实体。第一颗行星的自动名称随之变成 `New I`，与手工名称重复。[文件校验器](files/map-validator.js#L43) 在重开时才发现冲突。本机副本也通过同一校验器读取。
+**原因**。[星图属性表单](editor/editor-inspector.js#L71) 发出 `updateStar`。[命令处理](core/map-commands.js#L88) 在 `updateSystem` 中校验天体，但普通改名只检查星系名称并重建实体。第一颗行星的自动名称随之变成 `New I`，与手工名称重复。[文件校验器](files/map-validator.js#L43) 在重开时才发现冲突。本机副本也通过同一校验器读取。
 
 **建议**。将自动名称计算和同一星系内的重名检查提取为共享函数。两个改名入口和导入流程都基于最终名称检查行星和小行星带。冲突应在写入历史前返回，提示冲突对象并保留草稿，避免擅自修改用户命名。
 
@@ -141,7 +141,7 @@ flowchart TD
 
 ### 依赖方向和发布维护
 
-- `MapDocument` 直接依赖 `AtlasEditor.command/applyRecord`、`Drawing`、`MapIO.limit` 和校验函数。即使只测试文档，也需要 [手工拼接脚本](editor/editor.test.js#L10)。建议先把不依赖 DOM 的命令和实体校验归到核心层，保留兼容入口，让界面只提交命令和展示结果。
+- 第四期已解除 `MapDocument` 对编辑器命令的依赖。[独立文档测试](core/map-commands.test.js)覆盖编辑、失败回滚与历史回放。文档仍使用文件层的校验函数和 `MapIO.limit`。
 - 48 个入口脚本、Worker 的 `importScripts`、测试脚本清单和静态目录白名单分别维护。可先写一个构建后资源检查，解析带版本查询的相对路径，对照输出目录检查模板、样式、Worker 和脚本是否存在。保留经典脚本时也可实施，无需引入后端或一次性切换工程体系。
 - [仓库指南](AGENTS.md) 仍描述扁平目录、`sector-store.js` 和没有自动化测试。建议更新入口说明、IndexedDB 副本位置、`node --test` 及浏览器验证命令，保留 GitHub Pages 和中文界面的约束。
 

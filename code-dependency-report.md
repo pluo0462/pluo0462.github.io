@@ -1,14 +1,16 @@
 # Astral Atlas 逐文件职责、耦合与函数复用报告
 
-> **前三期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
+> **前四期重构已完成。** 下文保留原始调用统计和模块名称。源码链接已按本轮迁移调整，当前接口请按下表定位。
 
 | 原有职责 | 当前入口 | 验证 |
 |---|---|---|
 | 编辑器距离、边界和框选计算 | [SpatialGeometry](core/spatial-geometry.js) 的 distance、bounds、inBox，区域成员计算也使用该模块 | [空间计算测试](core/spatial-geometry.test.js) |
 | 单星、航线与多选数据 | [MapSelection](core/map-selection.js) 的 star、route、ids、normalize。星系详情与编辑器共用 | [选区测试](core/map-selection.test.js) |
 | 图层、标注、区域、解绑和制图校验 | [Drawing](core/drawing-commands.js) 保留原有接口。主应用、迁移页、导出验证页均加载核心脚本 | [独立制图与文档测试](core/drawing-commands.test.js) |
+| 单星位置检查与整组移动预检 | [MapPlacement](core/map-placement.js) 的 checkPosition 和 prepareMove | [位置测试](core/map-placement.test.js) |
+| 星系、航线、批量编辑及回放 | [MapCommands](core/map-commands.js) 的 command 和 applyRecord | [独立文档测试](core/map-commands.test.js) |
 
-剩余依赖集中在 [MapDocument](core/map-document.js#L108) 对 [普通编辑命令与回放](editor/editor-commands.js) 的调用，以及后者对[批量处理和移动预检](editor/editor-selection.js)的调用。当前工作流覆盖 9 个 Node 测试文件。
+[MapDocument](core/map-document.js#L108) 已解除对编辑器脚本的依赖。文件层仍提供实体校验和大小限制。工作流覆盖 11 个 Node 测试文件。
 
 基线为 `c13e9be`。本文是[架构与改进报告](code-structure-report.md)的配套索引。上篇记录了存档问题的复现步骤和生成耗时，本篇用于定位实现、评估修改范围和选择回归测试。
 
@@ -49,8 +51,8 @@
 |---|---|---|
 | 打开默认地图 | application → MapIO.loadDefault → listSaves → read → MapDocument.importJSON → validateMapFile → reset → Atlas.activate | 显式 seed 跳过默认读取。空索引直接回退生成。默认图的种子不能写回默认入口。 |
 | 切换视图 | Atlas.guard → 当前视图 guard → go → show → unmount / abort → views[view] | 链接、前进后退和替换文档有不同入口。异步返回时旧节点可能已被移除。 |
-| 移动一组星系 | editor-interaction → prepareMove → inspector.guard → editor.execute → doc.execute → AtlasEditor.batch → applyRecord → indexGalaxy → changed | 预览和最终提交都要校验。撤销必须恢复原顺序、选择和关联航线。 |
-| 编辑天体 | system-interaction → system-editor 草稿 → validateSystemBodies → doc.execute(updateSystem) → AtlasEditor.command | 草稿预览不能修改正式实体。普通星图改名走 updateStar，当前两条路径的名称校验有差异。 |
+| 移动一组星系 | editor-interaction → prepareMove → inspector.guard → editor.execute → doc.execute → MapCommands.command → batch → applyRecord → indexGalaxy → changed | 预览和最终提交都要校验。撤销必须恢复原顺序、选择和关联航线。 |
+| 编辑天体 | system-interaction → system-editor 草稿 → validateSystemBodies → doc.execute(updateSystem) → MapCommands.command | 草稿预览不能修改正式实体。普通星图改名走 updateStar，当前两条路径的名称校验有差异。 |
 | 删除绑定标注的星系 | editor-inspector → 删除命令 → Drawing.detach → 同一历史记录 → apply | 星系与标注需要一起撤销，不能在绘制层单独丢弃绑定。 |
 | 预览自动航线 | editor-network → Worker.postMessage → network-worker → NetworkAnalysis → onmessage → 预览 → 确认 → editRoutes | Worker 中的对象与主线程对象身份不同。核对修订号，超限统计不能作为可提交边列表。 |
 | 修改文字或区域 | drawing-inspector / drawing-interaction → ctx.execute → editor.execute → Drawing.command → drawing.changed | 制图专属变更保留图索引。编辑器内容、星图渲染和 V5 校验需共享锚点与图层语义。 |
@@ -61,7 +63,7 @@
 
 | 耦合方式 | 源码证据 | 修改风险与建议 |
 |---|---|---|
-| 核心反向依赖编辑器 | [文档命令](core/map-document.js#L108) 调用 AtlasEditor 和 Drawing。[区域成员](core/drawing-geometry.js#L101) 调用编辑器的 bounds、inBox。 | 单独复用核心层仍需装载部分 editor 脚本。先提取无 DOM 的范围计算，再考虑命令归属。 |
+| 核心命令与界面预检 | [文档命令](core/map-document.js#L108) 调用 MapCommands 和 Drawing。拖动预览与最终提交共用 MapPlacement。 | 修改位置规则时同步测试预览、正式提交和撤销。 |
 | 运行时互相调用 | [文档](core/map-document.js#L135) 读取 MapIO.limit，[文件读取](files/map-io.js#L58) 创建文档。 | 两者在函数执行时解析全局名。抽取文件大小策略可减少这种相互依赖，保持构建脚本仍能单独加载 MapIO。 |
 | 应用对象分散定义 | [map-state](core/map-state.js#L1) 创建 Atlas，[router](core/router.js#L1) 扩展它，[文件菜单](files/file-menu.js#L18) 安装 replace。 | 只阅读对象初始定义会漏掉方法。独立启动视图时需检查安装顺序和可用方法。 |
 | 注入对象和闭包 | [编辑器装配](editor/editor.js#L9) 分步填充 editor，[制图装配](editor/editor-drawing.js#L138) 随后写入 ctx.controls。 | 工厂创建时其他组件可能尚未就绪。把即时依赖与事件触发后才读取的依赖分开记录。 |
@@ -89,7 +91,7 @@
 | [system.html](system.html) | 96 | 恒星系轨道图、天体选择和编辑表单模板。 | system.js 查询 orbits 判断视图模式，system-editor 按 ID 读写字段，system.css 控制布局。 |
 | [planet.html](planet.html) | 45 | 行星和小行星带共用的档案模板。 | router 将 belt 指向 planet 模板。system.js 根据视图和天体编号选择内容。 |
 | [system.js](system.js) | 292 | 为 system、planet、belt 注册同一个 mount，填充轨道、档案选项卡、指标和导航。 | 消费 AtlasProfile、system-map，向 createSystemEditor 提供视图操作。切换星系时须清理旧天体参数。 |
-| [system-editor.js](system-editor.js) | 406 | 创建星系草稿、预览光谱和轨道、校验间距、提交 updateSystem，处理历史与离开确认。 | 组合实体、档案、validateSystemBodies、installOrbitDrag、fileDialog。提交时还使用 AtlasEditor.star 构造选区。 |
+| [system-editor.js](system-editor.js) | 406 | 创建星系草稿、预览光谱和轨道、校验间距、提交 updateSystem，处理历史与离开确认。 | 组合实体、档案、validateSystemBodies、installOrbitDrag、fileDialog。提交时还使用 MapSelection.star 构造选区。 |
 | [system-interaction.js](system-interaction.js) | 102 | 由指针反算轨道距离和角度，处理修饰键、环带边界及拖动预览。 | 依赖 orbitProjection 与轨道边界函数，通过星系编辑器的 previewDrag、endDrag 回传。 |
 | [style.css](style.css) | 424 | 应用基础色、排版、导航、概览与规划器布局及星图状态样式。 | 所有视图共享。SVG 类名和 CSS 变量也是绘制层及其他样式表的接口。 |
 | [system.css](system.css) | 174 | 轨道图、详情、天体卡片及编辑表单布局。 | router 只在 system、planet、belt 启用，依赖两份模板和动态生成的节点。 |
@@ -107,10 +109,10 @@
 | [core/application.js](core/application.js) | 40 | 加载模板，合并查询串与 Hash，选择默认图或生成图，注册菜单、路由和离开保护。 | 启动顺序依赖 Atlas、MapIO、MapDocument、installFileMenu 和全部视图注册。失败写入 outlet。 |
 | [core/map-state.js](core/map-state.js) | 54 | 定义 Atlas、当前文档、待应用与忙碌状态、通知、保护与激活逻辑。 | activate 订阅 MapDocument，再调用 router.show。视图经 current.changed、guard、pending 反向参与。 |
 | [core/router.js](core/router.js) | 109 | 扩展 Atlas，获取模板、生成链接、切换视图、管理浏览器历史与草稿保护。 | 依赖 index 的 DOM、模板 #view、Atlas.views 注册表。切换依次调用 unmount 和 abort。 |
-| [core/map-document.js](core/map-document.js) | 165 | 重建图索引，创建或导入文档，选择导出版本，分派命令并更新历史、修订和订阅者。 | 依赖 MapHistory、生成器、实体、validateMapFile、Drawing、AtlasEditor、MapIO.limit。是文件、编辑和视图共同经过的边界。 |
+| [core/map-document.js](core/map-document.js) | 165 | 重建图索引，创建或导入文档，选择导出版本，分派命令并更新历史、修订和订阅者。 | 依赖 MapHistory、生成器、实体、validateMapFile、Drawing、MapCommands、MapIO.limit。是文件、编辑和视图共同经过的边界。 |
 | [core/map-history.js](core/map-history.js) | 21 | 管理撤销栈、重做栈和递增序列，最多保留 50 步。 | 由 MapDocument 控制提交方向，编辑器读取 peek 显示按钮说明。记录内容由命令层定义。 |
 | [core/network-analysis.js](core/network-analysis.js) | 236 | 计算连通分区、桥、割点、删边影响、修复候选、健康检查与测距。 | 依赖 shortestPath 和图索引。编辑器、Worker 与网络叠层共享。WeakMap 以图对象身份缓存。 |
-| [core/drawing-geometry.js](core/drawing-geometry.js) | 109 | 实现线段相交、区域校验、面积、中心、凸包、点包含、成员筛选与网格吸附。 | 制图命令、交互、面板和渲染调用。members 反向调用 AtlasEditor.inBox 和 bounds。 |
+| [core/drawing-geometry.js](core/drawing-geometry.js) | 109 | 实现线段相交、区域校验、面积、中心、凸包、点包含、成员筛选与网格吸附。 | 制图命令、交互、面板和渲染调用。members 使用 SpatialGeometry.inBox 和 bounds。 |
 
 <a id="group3"></a>
 
@@ -121,8 +123,9 @@
 | [editor/index.html](editor/index.html) | 90 | 工具栏、搜索、地图分层、属性表单、网络和制图面板模板。 | 由 router 注入。控件 ID 需与 AtlasEditor.el、各叠层和快捷键一致。 |
 | [editor/editor-state.js](editor/editor-state.js) | 15 | 创建 AtlasEditor 命名空间，提供元素查找、选区构造、距离和每次挂载的初始状态。 | 其余 editor 和部分 paint 脚本向该对象注册方法。必须先建立命名空间。 |
 | [editor/editor.js](editor/editor.js) | 154 | 注册 editor，装配面板、视口、搜索、网络、制图和手势，集中提交命令与响应变更。 | 共享 editor 实例连接各工厂。changed 区分制图、元数据及其他变更，决定刷新范围和焦点恢复。 |
-| [editor/editor-selection.js](editor/editor-selection.js) | 151 | 规范化单选与多选，计算范围、组内外航线、删除影响、整组移动与批量合并。 | 用 NetworkAnalysis 和 SystemNode，供命令、面板、手势及几何模块调用。合并需保持原顺序。 |
-| [editor/editor-commands.js](editor/editor-commands.js) | 157 | 把新增、移动、改名、删除、星系更新和航线修改转换成前后记录，applyRecord 回放。 | MapDocument 调用。依赖选择模块的 batch 与 mergeChanges、实体校验及 NetworkAnalysis.key。 |
+| [editor/editor-selection.js](editor/editor-selection.js) | 30 | 计算组内外航线和删除影响。 | 面板调用，依赖 NetworkAnalysis。 |
+| [core/map-commands.js](core/map-commands.js) | 197 | 构造单星、航线和批量操作记录，按原顺序回放。 | 依赖 MapPlacement、MapSelection、实体校验和 NetworkAnalysis。 |
+| [core/map-placement.js](core/map-placement.js) | 69 | 检查坐标、间距和群组移动冲突。 | 由核心命令和编辑器的属性、交互模块共用。 |
 | [editor/editor-inspector.js](editor/editor-inspector.js) | 336 | 生成属性和批量表单，提供共用 DOM 工具、草稿保护、确认框、删除影响提示。 | 网络、测量和制图面板复用返回方法。提交走 editor.execute，切换走 guard。 |
 | [editor/editor-interaction.js](editor/editor-interaction.js) | 269 | 分派地图点击、拖动、框选、移动、连接、快捷键及取消操作。 | 与 map-viewport 共享 beginDrag 约定，按 state.tool 委派给 inspector、overlay、network 和 drawing。 |
 | [editor/editor-search.js](editor/editor-search.js) | 80 | 按名称或 #编号搜索、排序、高亮、键盘选取及定位。 | 通过 inspector.guard 切换选择或自动连线起点，调用 overlay.search 和 viewport.focus。 |
@@ -210,20 +213,20 @@
 
 | 函数与定义 | 调用点 | 文件数 | 约定或用途 | 各文件调用点数 |
 |---|---:|---:|---|---|
-| [`inspector.element`](editor/editor-inspector.js#L10) | 94 | 4 | 创建节点，写入文本和样式并挂载。制图面板用别名 add。 | [editor-network](editor/editor-network.js#L24) ×38、[editor-inspector](editor/editor-inspector.js#L18) ×32、[drawing-inspector](editor/drawing-inspector.js#L7) ×22、[editor-measure](editor/editor-measure.js#L26) ×2 |
+| [`inspector.element`](editor/editor-inspector.js#L11) | 94 | 4 | 创建节点，写入文本和样式并挂载。制图面板用别名 add。 | [editor-network](editor/editor-network.js#L24) ×38、[editor-inspector](editor/editor-inspector.js#L19) ×32、[drawing-inspector](editor/drawing-inspector.js#L7) ×22、[editor-measure](editor/editor-measure.js#L26) ×2 |
 | [`addSvg`](paint/svg.js#L1) | 89 | 10 | 创建并返回 SVG 命名空间节点。属性键必须匹配 SVG 语义。 | [system-map](paint/system-map.js#L35) ×27、[body-art](paint/body-art.js#L9) ×19、[star-art](paint/star-art.js#L40) ×18、[drawing-renderer](paint/drawing-renderer.js#L2) ×6、[drawing-overlay](paint/drawing-overlay.js#L4) ×5、[map-export](paint/map-export.js#L12) ×5、[map-grid](paint/map-grid.js#L19) ×4、[drawing-inspector](editor/drawing-inspector.js#L75) ×2、[svg](paint/svg.js#L9) ×2、[star-map](paint/star-map.js#L73) ×1 |
-| [`AtlasEditor.el`](editor/editor-state.js#L2) | 74 | 11 | 按 ID 获取编辑器元素，模板改名会影响多个面板和叠层。 | [editor](editor/editor.js#L6) ×19、[editor-drawing](editor/editor-drawing.js#L4) ×17、[editor-interaction](editor/editor-interaction.js#L5) ×9、[editor-network](editor/editor-network.js#L6) ×9、[editor-inspector](editor/editor-inspector.js#L6) ×7、[drawing-interaction](editor/drawing-interaction.js#L18) ×3、[editor-overlay](paint/editor-overlay.js#L4) ×3、[network-overlay](paint/network-overlay.js#L4) ×3、[editor-search](editor/editor-search.js#L4) ×2、[drawing-inspector](editor/drawing-inspector.js#L94) ×1、[drawing-overlay](paint/drawing-overlay.js#L2) ×1 |
-| [`inspector.button`](editor/editor-inspector.js#L17) | 53 | 4 | 组装按钮并绑定动作，内部复用 element。 | [editor-inspector](editor/editor-inspector.js#L50) ×22、[editor-network](editor/editor-network.js#L91) ×21、[drawing-inspector](editor/drawing-inspector.js#L39) ×7、[editor-measure](editor/editor-measure.js#L35) ×3 |
-| [`inspector.guard`](editor/editor-inspector.js#L150) | 33 | 8 | 切换选择、工具或视图前处理未应用草稿，可能转交制图保护。 | [editor-inspector](editor/editor-inspector.js#L224) ×11、[drawing-interaction](editor/drawing-interaction.js#L70) ×7、[editor-interaction](editor/editor-interaction.js#L66) ×6、[editor](editor/editor.js#L135) ×3、[drawing-inspector](editor/drawing-inspector.js#L39) ×2、[editor-network](editor/editor-network.js#L65) ×2、[editor-drawing](editor/editor-drawing.js#L143) ×1、[editor-search](editor/editor-search.js#L18) ×1 |
-| [`editor.hint`](editor/editor.js#L30) | 19 | 6 | 更新工具操作说明或临时提示。 | [editor-interaction](editor/editor-interaction.js#L40) ×8、[editor](editor/editor.js#L72) ×4、[drawing-interaction](editor/drawing-interaction.js#L123) ×2、[editor-drawing](editor/editor-drawing.js#L13) ×2、[editor-measure](editor/editor-measure.js#L13) ×2、[editor-network](editor/editor-network.js#L200) ×1 |
-| [`editor.tool`](editor/editor.js#L84) | 15 | 5 | 切换工具并协调网络预览、面板和选区。 | [editor-network](editor/editor-network.js#L192) ×5、[editor-inspector](editor/editor-inspector.js#L260) ×4、[editor-interaction](editor/editor-interaction.js#L193) ×2、[editor-measure](editor/editor-measure.js#L37) ×2、[editor](editor/editor.js#L127) ×2 |
-| [`editor.select`](editor/editor.js#L75) | 13 | 6 | 更新选中对象和对应的显示模式。 | [editor-interaction](editor/editor-interaction.js#L66) ×5、[editor-network](editor/editor-network.js#L75) ×3、[editor-inspector](editor/editor-inspector.js#L298) ×2、[drawing-inspector](editor/drawing-inspector.js#L217) ×1、[editor-search](editor/editor-search.js#L20) ×1、[editor](editor/editor.js#L119) ×1 |
-| [`inspector.stats`](editor/editor-inspector.js#L23) | 11 | 4 | 将键值行写入指定面板。 | [editor-inspector](editor/editor-inspector.js#L182) ×5、[drawing-inspector](editor/drawing-inspector.js#L189) ×2、[editor-measure](editor/editor-measure.js#L30) ×2、[editor-network](editor/editor-network.js#L112) ×2 |
-| [`editor.status`](editor/editor.js#L43) | 10 | 5 | 同步应用状态、历史按钮和工具可用性。 | [editor-inspector](editor/editor-inspector.js#L39) ×5、[editor](editor/editor.js#L71) ×2、[drawing-inspector](editor/drawing-inspector.js#L198) ×1、[drawing-interaction](editor/drawing-interaction.js#L39) ×1、[editor-drawing](editor/editor-drawing.js#L61) ×1 |
-| [`editor.execute`](editor/editor.js#L97) | 9 | 5 | 将操作交给文档，捕获错误并反馈到界面。 | [editor-inspector](editor/editor-inspector.js#L99) ×3、[editor-interaction](editor/editor-interaction.js#L67) ×3、[editor-drawing](editor/editor-drawing.js#L71) ×1、[editor-network](editor/editor-network.js#L205) ×1、[editor](editor/editor.js#L137) ×1 |
-| [`editor.openPanel`](editor/editor.js#L55) | 8 | 4 | 切换面板显示并记录当前状态。 | [editor](editor/editor.js#L81) ×5、[editor-drawing](editor/editor-drawing.js#L45) ×1、[editor-inspector](editor/editor-inspector.js#L158) ×1、[editor-network](editor/editor-network.js#L62) ×1 |
-| [`inspector.confirm`](editor/editor-inspector.js#L45) | 7 | 4 | 构造编辑器内的确认交互，按选择执行回调。 | [editor-inspector](editor/editor-inspector.js#L139) ×3、[editor-drawing](editor/editor-drawing.js#L88) ×2、[drawing-inspector](editor/drawing-inspector.js#L92) ×1、[editor-network](editor/editor-network.js#L208) ×1 |
-| [`editor.viewport.focus`](paint/map-viewport.js#L99) | 6 | 6 | 将单点或点组定位到可见范围，拖动时跳过。 | [drawing-inspector](editor/drawing-inspector.js#L102) ×1、[drawing-interaction](editor/drawing-interaction.js#L153) ×1、[editor-inspector](editor/editor-inspector.js#L184) ×1、[editor-interaction](editor/editor-interaction.js#L14) ×1、[editor-network](editor/editor-network.js#L68) ×1、[editor-search](editor/editor-search.js#L21) ×1 |
+| [`AtlasEditor.el`](editor/editor-state.js#L2) | 74 | 11 | 按 ID 获取编辑器元素，模板改名会影响多个面板和叠层。 | [editor](editor/editor.js#L6) ×19、[editor-drawing](editor/editor-drawing.js#L4) ×17、[editor-interaction](editor/editor-interaction.js#L6) ×9、[editor-network](editor/editor-network.js#L6) ×9、[editor-inspector](editor/editor-inspector.js#L7) ×7、[drawing-interaction](editor/drawing-interaction.js#L18) ×3、[editor-overlay](paint/editor-overlay.js#L4) ×3、[network-overlay](paint/network-overlay.js#L4) ×3、[editor-search](editor/editor-search.js#L4) ×2、[drawing-inspector](editor/drawing-inspector.js#L94) ×1、[drawing-overlay](paint/drawing-overlay.js#L2) ×1 |
+| [`inspector.button`](editor/editor-inspector.js#L18) | 53 | 4 | 组装按钮并绑定动作，内部复用 element。 | [editor-inspector](editor/editor-inspector.js#L51) ×22、[editor-network](editor/editor-network.js#L91) ×21、[drawing-inspector](editor/drawing-inspector.js#L39) ×7、[editor-measure](editor/editor-measure.js#L35) ×3 |
+| [`inspector.guard`](editor/editor-inspector.js#L151) | 33 | 8 | 切换选择、工具或视图前处理未应用草稿，可能转交制图保护。 | [editor-inspector](editor/editor-inspector.js#L225) ×11、[drawing-interaction](editor/drawing-interaction.js#L70) ×7、[editor-interaction](editor/editor-interaction.js#L67) ×6、[editor](editor/editor.js#L135) ×3、[drawing-inspector](editor/drawing-inspector.js#L39) ×2、[editor-network](editor/editor-network.js#L65) ×2、[editor-drawing](editor/editor-drawing.js#L143) ×1、[editor-search](editor/editor-search.js#L18) ×1 |
+| [`editor.hint`](editor/editor.js#L30) | 19 | 6 | 更新工具操作说明或临时提示。 | [editor-interaction](editor/editor-interaction.js#L41) ×8、[editor](editor/editor.js#L72) ×4、[drawing-interaction](editor/drawing-interaction.js#L123) ×2、[editor-drawing](editor/editor-drawing.js#L13) ×2、[editor-measure](editor/editor-measure.js#L13) ×2、[editor-network](editor/editor-network.js#L200) ×1 |
+| [`editor.tool`](editor/editor.js#L84) | 15 | 5 | 切换工具并协调网络预览、面板和选区。 | [editor-network](editor/editor-network.js#L192) ×5、[editor-inspector](editor/editor-inspector.js#L261) ×4、[editor-interaction](editor/editor-interaction.js#L194) ×2、[editor-measure](editor/editor-measure.js#L37) ×2、[editor](editor/editor.js#L127) ×2 |
+| [`editor.select`](editor/editor.js#L75) | 13 | 6 | 更新选中对象和对应的显示模式。 | [editor-interaction](editor/editor-interaction.js#L67) ×5、[editor-network](editor/editor-network.js#L75) ×3、[editor-inspector](editor/editor-inspector.js#L299) ×2、[drawing-inspector](editor/drawing-inspector.js#L217) ×1、[editor-search](editor/editor-search.js#L20) ×1、[editor](editor/editor.js#L119) ×1 |
+| [`inspector.stats`](editor/editor-inspector.js#L24) | 11 | 4 | 将键值行写入指定面板。 | [editor-inspector](editor/editor-inspector.js#L183) ×5、[drawing-inspector](editor/drawing-inspector.js#L189) ×2、[editor-measure](editor/editor-measure.js#L30) ×2、[editor-network](editor/editor-network.js#L112) ×2 |
+| [`editor.status`](editor/editor.js#L43) | 10 | 5 | 同步应用状态、历史按钮和工具可用性。 | [editor-inspector](editor/editor-inspector.js#L40) ×5、[editor](editor/editor.js#L71) ×2、[drawing-inspector](editor/drawing-inspector.js#L198) ×1、[drawing-interaction](editor/drawing-interaction.js#L39) ×1、[editor-drawing](editor/editor-drawing.js#L61) ×1 |
+| [`editor.execute`](editor/editor.js#L97) | 9 | 5 | 将操作交给文档，捕获错误并反馈到界面。 | [editor-inspector](editor/editor-inspector.js#L100) ×3、[editor-interaction](editor/editor-interaction.js#L68) ×3、[editor-drawing](editor/editor-drawing.js#L71) ×1、[editor-network](editor/editor-network.js#L205) ×1、[editor](editor/editor.js#L137) ×1 |
+| [`editor.openPanel`](editor/editor.js#L55) | 8 | 4 | 切换面板显示并记录当前状态。 | [editor](editor/editor.js#L81) ×5、[editor-drawing](editor/editor-drawing.js#L45) ×1、[editor-inspector](editor/editor-inspector.js#L159) ×1、[editor-network](editor/editor-network.js#L62) ×1 |
+| [`inspector.confirm`](editor/editor-inspector.js#L46) | 7 | 4 | 构造编辑器内的确认交互，按选择执行回调。 | [editor-inspector](editor/editor-inspector.js#L140) ×3、[editor-drawing](editor/editor-drawing.js#L88) ×2、[drawing-inspector](editor/drawing-inspector.js#L92) ×1、[editor-network](editor/editor-network.js#L208) ×1 |
+| [`editor.viewport.focus`](paint/map-viewport.js#L99) | 6 | 6 | 将单点或点组定位到可见范围，拖动时跳过。 | [drawing-inspector](editor/drawing-inspector.js#L102) ×1、[drawing-interaction](editor/drawing-interaction.js#L153) ×1、[editor-inspector](editor/editor-inspector.js#L185) ×1、[editor-interaction](editor/editor-interaction.js#L15) ×1、[editor-network](editor/editor-network.js#L68) ×1、[editor-search](editor/editor-search.js#L21) ×1 |
 | [`editor.refresh`](editor/editor.js#L60) | 5 | 3 | 刷新工具状态和当前面板。 | [editor](editor/editor.js#L82) ×3、[editor-drawing](editor/editor-drawing.js#L46) ×1、[editor-network](editor/editor-network.js#L63) ×1 |
 | [`fileDialog`](files/file-dialog.js#L2) | 4 | 3 | 用相同的表单与关闭机制返回异步选择。 | [system-editor](system-editor.js#L322) ×2、[drawing-inspector](editor/drawing-inspector.js#L44) ×1、[file-menu](files/file-menu.js#L4) ×1 |
 
@@ -234,21 +237,21 @@
 | 函数与定义 | 调用点 | 文件数 | 约定或用途 | 各文件调用点数 |
 |---|---:|---:|---|---|
 | [`systemRandom`](star-system.js#L2) | 12 | 5 | 基于种子和用途键创建随机序列，影响档案、轨道与纹理。 | [star-system](star-system.js#L16) ×5、[system-profile](system-profile.js#L43) ×4、[body-art](paint/body-art.js#L8) ×1、[star-art](paint/star-art.js#L25) ×1、[system-map](paint/system-map.js#L22) ×1 |
-| [`AtlasEditor.star`](core/map-selection.js#L2) | 11 | 8 | 构造单星选区对象，允许编号 0。 | [editor-commands](editor/editor-commands.js#L116) ×2、[editor-interaction](editor/editor-interaction.js#L95) ×2、[editor-network](editor/editor-network.js#L75) ×2、[editor-inspector](editor/editor-inspector.js#L322) ×1、[editor-search](editor/editor-search.js#L20) ×1、[editor-selection](core/map-selection.js#L21) ×1、[editor](editor/editor.js#L92) ×1、[system-editor](system-editor.js#L285) ×1 |
-| [`AtlasEditor.distance`](core/spatial-geometry.js#L2) | 9 | 7 | 计算地图坐标的欧氏距离，用于位置检查、拖动与测距。 | [editor-commands](editor/editor-commands.js#L9) ×2、[editor-inspector](editor/editor-inspector.js#L299) ×2、[drawing-interaction](editor/drawing-interaction.js#L31) ×1、[editor-measure](editor/editor-measure.js#L20) ×1、[editor-selection](editor/editor-selection.js#L62) ×1、[editor-overlay](paint/editor-overlay.js#L45) ×1、[network-overlay](paint/network-overlay.js#L50) ×1 |
-| [`NetworkAnalysis.key`](core/network-analysis.js#L5) | 9 | 4 | 将无向边规范化为较小编号与较大编号组成的键。 | [editor-commands](editor/editor-commands.js#L26) ×4、[network-overlay](paint/network-overlay.js#L37) ×3、[editor-inspector](editor/editor-inspector.js#L308) ×1、[editor-network](editor/editor-network.js#L323) ×1 |
-| [`AtlasEditor.ids`](core/map-selection.js#L10) | 6 | 4 | 从单选或多选取出星系编号，其他类型返回空数组。 | [editor-interaction](editor/editor-interaction.js#L24) ×3、[drawing-inspector](editor/drawing-inspector.js#L274) ×1、[editor-drawing](editor/editor-drawing.js#L107) ×1、[editor](editor/editor.js#L64) ×1 |
+| [`AtlasEditor.star`](core/map-selection.js#L2) | 11 | 8 | 构造单星选区对象，允许编号 0。 | [editor-commands](core/map-commands.js#L102) ×2、[editor-interaction](editor/editor-interaction.js#L96) ×2、[editor-network](editor/editor-network.js#L75) ×2、[editor-inspector](editor/editor-inspector.js#L323) ×1、[editor-search](editor/editor-search.js#L20) ×1、[editor-selection](core/map-selection.js#L21) ×1、[editor](editor/editor.js#L92) ×1、[system-editor](system-editor.js#L285) ×1 |
+| [`AtlasEditor.distance`](core/spatial-geometry.js#L2) | 9 | 7 | 计算地图坐标的欧氏距离，用于位置检查、拖动与测距。 | [editor-commands](core/map-placement.js#L15) ×2、[editor-inspector](editor/editor-inspector.js#L300) ×2、[drawing-interaction](editor/drawing-interaction.js#L31) ×1、[editor-measure](editor/editor-measure.js#L20) ×1、[editor-selection](core/map-placement.js#L52) ×1、[editor-overlay](paint/editor-overlay.js#L45) ×1、[network-overlay](paint/network-overlay.js#L50) ×1 |
+| [`NetworkAnalysis.key`](core/network-analysis.js#L5) | 9 | 4 | 将无向边规范化为较小编号与较大编号组成的键。 | [editor-commands](core/map-commands.js#L12) ×4、[network-overlay](paint/network-overlay.js#L37) ×3、[editor-inspector](editor/editor-inspector.js#L309) ×1、[editor-network](editor/editor-network.js#L323) ×1 |
+| [`AtlasEditor.ids`](core/map-selection.js#L10) | 6 | 4 | 从单选或多选取出星系编号，其他类型返回空数组。 | [editor-interaction](editor/editor-interaction.js#L25) ×3、[drawing-inspector](editor/drawing-inspector.js#L274) ×1、[editor-drawing](editor/editor-drawing.js#L107) ×1、[editor](editor/editor.js#L64) ×1 |
 | [`clampOrbit`](star-system.js#L96) | 6 | 3 | 将轨道值限制在给定边界。 | [system-interaction](system-interaction.js#L14) ×4、[star-system](star-system.js#L113) ×1、[system-editor](system-editor.js#L201) ×1 |
-| [`AtlasEditor.route`](core/map-selection.js#L6) | 5 | 4 | 构造有序端点的航线选区。 | [editor-commands](editor/editor-commands.js#L52) ×2、[editor-inspector](editor/editor-inspector.js#L298) ×1、[editor-interaction](editor/editor-interaction.js#L184) ×1、[editor-network](editor/editor-network.js#L75) ×1 |
-| [`AtlasEditor.checkPosition`](editor/editor-commands.js#L1) | 5 | 3 | 校验越界、重合与近距离，区分错误和警告。 | [editor-interaction](editor/editor-interaction.js#L119) ×3、[editor-commands](editor/editor-commands.js#L122) ×1、[editor-inspector](editor/editor-inspector.js#L87) ×1 |
+| [`AtlasEditor.route`](core/map-selection.js#L6) | 5 | 4 | 构造有序端点的航线选区。 | [editor-commands](core/map-commands.js#L38) ×2、[editor-inspector](editor/editor-inspector.js#L299) ×1、[editor-interaction](editor/editor-interaction.js#L185) ×1、[editor-network](editor/editor-network.js#L75) ×1 |
+| [`AtlasEditor.checkPosition`](core/map-placement.js#L8) | 5 | 3 | 校验越界、重合与近距离，区分错误和警告。 | [editor-interaction](editor/editor-interaction.js#L120) ×3、[editor-commands](core/map-commands.js#L108) ×1、[editor-inspector](editor/editor-inspector.js#L88) ×1 |
 | [`orbitNumber`](star-system.js#L149) | 5 | 4 | 生成轨道序号，影响自动命名及重名校验。 | [system-profile](system-profile.js#L158) ×2、[map-validator](files/map-validator.js#L43) ×1、[star-system](star-system.js#L62) ×1、[system-editor](system-editor.js#L158) ×1 |
 | [`orbitGaps`](star-system.js#L56) | 5 | 3 | 枚举可放置天体的轨道间隙。 | [star-system](star-system.js#L41) ×3、[system-editor](system-editor.js#L114) ×1、[system-profile](system-profile.js#L141) ×1 |
 | [`fitsGap`](star-system.js#L75) | 5 | 3 | 判断指定轨道或环带能否放入间隙。 | [star-system](star-system.js#L125) ×2、[system-editor](system-editor.js#L117) ×2、[system-profile](system-profile.js#L141) ×1 |
-| [`NetworkAnalysis.analyze`](core/network-analysis.js#L35) | 4 | 4 | 共享连通性与关键节点分析结果。图对象身份决定缓存命中。 | [editor-inspector](editor/editor-inspector.js#L255) ×1、[editor-network](editor/editor-network.js#L8) ×1、[editor-selection](editor/editor-selection.js#L15) ×1、[network-overlay](paint/network-overlay.js#L56) ×1 |
-| [`AtlasEditor.bounds`](core/spatial-geometry.js#L6) | 4 | 3 | 计算点集外接矩形，框选与区域成员共用。 | [editor-interaction](editor/editor-interaction.js#L29) ×2、[drawing-geometry](core/drawing-geometry.js#L104) ×1、[editor-inspector](editor/editor-inspector.js#L181) ×1 |
-| [`AtlasEditor.normalizeSelection`](core/map-selection.js#L16) | 4 | 3 | 去重、过滤无效编号、排序并归一为单选、多选或空。 | [editor-interaction](editor/editor-interaction.js#L31) ×2、[drawing-inspector](editor/drawing-inspector.js#L217) ×1、[editor-selection](editor/editor-selection.js#L115) ×1 |
-| [`AtlasEditor.prepareMove`](editor/editor-selection.js#L33) | 3 | 3 | 预建空间索引并返回整组移动检查函数。 | [editor-inspector](editor/editor-inspector.js#L203) ×1、[editor-interaction](editor/editor-interaction.js#L25) ×1、[editor-selection](editor/editor-selection.js#L87) ×1 |
-| [`validateSystemBodies`](files/map-validator.js#L1) | 3 | 3 | 校验并规范化天体字段、轨道及显示名称。 | [editor-commands](editor/editor-commands.js#L107) ×1、[map-validator](files/map-validator.js#L127) ×1、[system-editor](system-editor.js#L75) ×1 |
+| [`NetworkAnalysis.analyze`](core/network-analysis.js#L35) | 4 | 4 | 共享连通性与关键节点分析结果。图对象身份决定缓存命中。 | [editor-inspector](editor/editor-inspector.js#L256) ×1、[editor-network](editor/editor-network.js#L8) ×1、[editor-selection](editor/editor-selection.js#L15) ×1、[network-overlay](paint/network-overlay.js#L56) ×1 |
+| [`AtlasEditor.bounds`](core/spatial-geometry.js#L6) | 4 | 3 | 计算点集外接矩形，框选与区域成员共用。 | [editor-interaction](editor/editor-interaction.js#L30) ×2、[drawing-geometry](core/drawing-geometry.js#L104) ×1、[editor-inspector](editor/editor-inspector.js#L182) ×1 |
+| [`AtlasEditor.normalizeSelection`](core/map-selection.js#L16) | 4 | 3 | 去重、过滤无效编号、排序并归一为单选、多选或空。 | [editor-interaction](editor/editor-interaction.js#L32) ×2、[drawing-inspector](editor/drawing-inspector.js#L217) ×1、[editor-selection](core/map-commands.js#L162) ×1 |
+| [`AtlasEditor.prepareMove`](core/map-placement.js#L23) | 3 | 3 | 预建空间索引并返回整组移动检查函数。 | [editor-inspector](editor/editor-inspector.js#L204) ×1、[editor-interaction](editor/editor-interaction.js#L26) ×1、[editor-selection](core/map-commands.js#L134) ×1 |
+| [`validateSystemBodies`](files/map-validator.js#L1) | 3 | 3 | 校验并规范化天体字段、轨道及显示名称。 | [editor-commands](core/map-commands.js#L93) ×1、[map-validator](files/map-validator.js#L127) ×1、[system-editor](system-editor.js#L75) ×1 |
 | [`SystemNode.fromRecord`](star-system.js#L271) | 3 | 3 | 从已有记录或生成输入恢复星图节点。 | [map-document](core/map-document.js#L69) ×1、[galaxy-generator](galaxy-generator.js#L66) ×1、[legacy-export](migration/legacy-export.js#L12) ×1 |
 
 <a id="func3"></a>
@@ -259,13 +262,13 @@
 |---|---:|---:|---|---|
 | [`Atlas.message`](core/map-state.js#L21) | 14 | 6 | 展示短时全局消息，重置旧计时器。 | [file-menu](files/file-menu.js#L10) ×5、[save-library](files/save-library.js#L93) ×5、[application](core/application.js#L29) ×1、[map-state](core/map-state.js#L47) ×1、[drawing-export](editor/drawing-export.js#L81) ×1、[editor-network](editor/editor-network.js#L205) ×1 |
 | [`Atlas.status`](core/map-state.js#L14) | 11 | 7 | 根据 pending、dirty 和 locallySaved 更新文档提示。 | [save-library](files/save-library.js#L92) ×3、[file-dialog](files/file-dialog.js#L51) ×2、[system-editor](system-editor.js#L39) ×2、[map-state](core/map-state.js#L45) ×1、[router](core/router.js#L61) ×1、[editor-drawing](editor/editor-drawing.js#L22) ×1、[editor](editor/editor.js#L44) ×1 |
-| [`Atlas.href`](core/router.js#L14) | 7 | 4 | 合并参数并生成 Hash，跨星系时清掉旧天体编号。 | [router](core/router.js#L33) ×4、[editor-inspector](editor/editor-inspector.js#L303) ×1、[overview](overview.js#L5) ×1、[system](system.js#L22) ×1 |
+| [`Atlas.href`](core/router.js#L14) | 7 | 4 | 合并参数并生成 Hash，跨星系时清掉旧天体编号。 | [router](core/router.js#L33) ×4、[editor-inspector](editor/editor-inspector.js#L304) ×1、[overview](overview.js#L5) ×1、[system](system.js#L22) ×1 |
 | [`Atlas.parse`](core/router.js#L27) | 5 | 3 | 解析视图名和查询参数，对未知视图回退。 | [router](core/router.js#L33) ×3、[application](core/application.js#L8) ×1、[system](system.js#L36) ×1 |
 | [`Atlas.update`](core/router.js#L32) | 5 | 3 | 更新当前历史项和导航链接。 | [system](system.js#L27) ×3、[app](app.js#L71) ×1、[router](core/router.js#L56) ×1 |
 | [`Atlas.replace`](files/file-menu.js#L18) | 5 | 3 | 在替换文档前检查未保存修改，可附带版本复核。 | [file-menu](files/file-menu.js#L50) ×3、[save-library](files/save-library.js#L196) ×1、[overview](overview.js#L28) ×1 |
 | [`Atlas.guard`](core/map-state.js#L29) | 4 | 3 | 处理忙碌、文件对话框和当前视图的操作保护。 | [router](core/router.js#L80) ×2、[file-menu](files/file-menu.js#L154) ×1、[system](system.js#L249) ×1 |
 | [`Atlas.show`](core/router.js#L43) | 4 | 3 | 卸载旧视图、切换样式、克隆模板并挂载新视图。 | [router](core/router.js#L69) ×2、[map-state](core/map-state.js#L52) ×1、[system](system.js#L36) ×1 |
-| [`Atlas.go`](core/router.js#L64) | 4 | 3 | 新增浏览器历史项并切换视图。 | [system](system.js#L260) ×2、[router](core/router.js#L80) ×1、[editor-inspector](editor/editor-inspector.js#L303) ×1 |
+| [`Atlas.go`](core/router.js#L64) | 4 | 3 | 新增浏览器历史项并切换视图。 | [system](system.js#L260) ×2、[router](core/router.js#L80) ×1、[editor-inspector](editor/editor-inspector.js#L304) ×1 |
 | [`doc.execute`](core/map-document.js#L108) | 3 | 3 | 统一分派文档命令，更新历史与修订。与 editor.execute 分属两层。 | [editor](editor/editor.js#L99) ×1、[file-menu](files/file-menu.js#L79) ×1、[system-editor](system-editor.js#L285) ×1 |
 | [`doc.exportJSON`](core/map-document.js#L78) | 3 | 3 | 选择存档版本并序列化，供文件下载、大小检查和本机快照使用。 | [map-document](core/map-document.js#L134) ×1、[map-io](files/map-io.js#L76) ×1、[save-library](files/save-library.js#L75) ×1 |
 | [`MapIO.download`](files/map-io.js#L75) | 3 | 3 | 从文档生成 JSON 下载并标记导出。注意链接点击与文件落盘的区别。 | [file-menu](files/file-menu.js#L9) ×1、[save-library](files/save-library.js#L177) ×1、[legacy-export](migration/legacy-export.js#L35) ×1 |
@@ -309,11 +312,11 @@
 
 | 顺序 | 具体问题与取舍 | 建议改法 | 验收依据 |
 |---|---|---|---|
-| 1 | 自动天体名称参与显示与唯一性校验。[普通星系改名](editor/editor-commands.js#L129) 可能绕过 [天体校验](files/map-validator.js#L43)。 | 先提取最终显示名称和重名检查，让 updateStar、updateSystem 与导入使用同一规则。 | 复现上篇 New I 案例。失败时历史、实体不变，修正后能存取。 |
+| 1 | 自动天体名称参与显示与唯一性校验。[普通星系改名](core/map-commands.js#L115) 可能绕过 [天体校验](files/map-validator.js#L43)。 | 先提取最终显示名称和重名检查，让 updateStar、updateSystem 与导入使用同一规则。 | 复现上篇 New I 案例。失败时历史、实体不变，修正后能存取。 |
 | 2 | 下载请求和保存状态相互绑定。文件下载、本机快照与编辑前预检各自计算体积。 | 分开构造可写入内容、发起下载、确认保存三个步骤。一次操作共享相同的序列化结果与修订号。 | 测取消后再次替换、大小临界值、跨标签冲突、中文 JSON 往返。 |
 | 3 | 无向边键在 [网络分析](core/network-analysis.js#L5)、[校验器](files/map-validator.js#L135) 和 [编辑叠层](paint/editor-overlay.js#L27) 重复。 | 提取没有 DOM 或图算法依赖的边键函数。避免让迁移页为了一个键引入整个分析模块。 | a–b 与 b–a 键一致，重复边被拒绝，原始边顺序可撤销恢复。 |
 | 4 | element、button、stats 的调用分别集中于四个面板文件。调用时目前需要先拿到 inspector。 | 先将无状态的 element、button 提取到编辑器 UI 工具，stats 显式传入容器。guard、confirm 仍保留与草稿及模态框相关的上下文。 | 属性、制图、测量、网络面板均能创建、确认及取消操作，按钮不会意外提交表单。 |
-| 5 | 框选和区域成员共用计算，但核心几何依赖 AtlasEditor。 [视口定位](paint/map-viewport.js#L99) 也单独扫描边界。 | 先将 bounds 和 inBox 下移为几何函数，保留原调用入口。视口单点缩放和空数组处理继续由视口负责。 | 测空集、反向框选、边界点、凹区域和单点定位。 |
+| 5 | 框选和区域成员已共享 SpatialGeometry。 [视口定位](paint/map-viewport.js#L99) 也单独扫描边界。 | 已移除编辑器旧入口。视口单点缩放和空数组处理继续由视口负责。 | 测空集、反向框选、边界点、凹区域和单点定位。 |
 | 6 | [默认加载](files/map-io.js#L38) 和 [存档库](files/save-library.js#L130) 各自拼接内置文件 URL、请求并检查体积。 | 复用单文件读取函数。默认入口继续跳过坏文件，用户点选时仍显示具体失败原因。 | 项目子路径下验证含空格、中文、百分号的名称，损坏文件、空索引、有效后备和显式种子。 |
 
 **推荐保留的边界**。星图与星系详情的 guard 各自处理不同草稿。图算法和区域几何虽都涉及距离，但使用的坐标与约束不同。优先共享稳定的数据规则，界面工作流按各自的确认、取消和焦点行为维护。

@@ -1,5 +1,6 @@
 AtlasEditor.interaction = function (editor) {
-  const { el, checkPosition } = AtlasEditor;
+  const { el } = AtlasEditor;
+  const { checkPosition, prepareMove } = MapPlacement;
   const { star, route } = MapSelection;
   const { state, overlay, inspector } = editor;
   const map = el("overviewMap");
@@ -22,7 +23,7 @@ AtlasEditor.interaction = function (editor) {
     const { galaxy } = editor;
     const revision = editor.app.doc.revision;
     const ids = MapSelection.ids(state.selection);
-    const check = box ? null : AtlasEditor.prepareMove(galaxy, ids);
+    const check = box ? null : prepareMove(galaxy, ids);
     let update;
     const delta = point => ({ x: point.x - anchor.x, y: point.y - anchor.y });
     function result(point) {

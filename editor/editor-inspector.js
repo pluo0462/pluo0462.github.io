@@ -1,6 +1,7 @@
 AtlasEditor.createInspector = function (editor) {
   const { state } = editor;
-  const { el, checkPosition } = AtlasEditor;
+  const { el } = AtlasEditor;
+  const { checkPosition, prepareMove } = MapPlacement;
   const { star, route } = MapSelection;
   const { distance } = SpatialGeometry;
   const panel = el("inspector"), modal = el("modal"), body = el("modalBody");
@@ -200,7 +201,7 @@ AtlasEditor.createInspector = function (editor) {
     const actions = element(form, "div", undefined, "pair");
     const apply = element(actions, "button", "应用偏移", "primary");
     const reset = button(actions, "放弃修改", discard);
-    const check = AtlasEditor.prepareMove(galaxy, ids);
+    const check = prepareMove(galaxy, ids);
     function update() {
       const move = mode.value === "move";
       pair.hidden = !move;

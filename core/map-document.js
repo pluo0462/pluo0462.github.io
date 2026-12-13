@@ -116,7 +116,7 @@ class MapDocument {
       if (this.metadata.name === name && this.metadata.description === description) return null;
       record = { type: "metadata", label: "修改地图属性", before: { selection }, after: { selection } };
     } else {
-      record = AtlasEditor.command(this.galaxy, this.generator.seed, selection, command);
+      record = MapCommands.command(this.galaxy, this.generator.seed, selection, command);
       if (!record) return null;
     }
     if (["removeStars", "removeStar", "removeStarAndReconnect"].includes(command.type))
@@ -130,7 +130,7 @@ class MapDocument {
     }
     if (record.after.drawing || record.type === "updateNotes" || record.after.node?.note ||
         (record.after.edges?.length && ["editRoutes", "removeStarAndReconnect"].includes(record.type))) {
-      const next = record.drawingOnly ? {} : AtlasEditor.applyRecord(this.galaxy, record, false);
+      const next = record.drawingOnly ? {} : MapCommands.applyRecord(this.galaxy, record, false);
       const json = this.exportJSON({ ...this.galaxy, ...next }, record.after.metadata, record.after.drawing);
       if (new Blob([json]).size > MapIO.limit) throw new Error("操作后文件超过 32 MiB，请减少内容");
     }
@@ -147,7 +147,7 @@ class MapDocument {
     const target = undo ? record.before : record.after;
     if (target.drawing) this.drawing = { ...target.drawing, nextId: Math.max(this.drawing.nextId, target.drawing.nextId) };
     if (!record.drawingOnly && record.type !== "metadata") {
-      const next = AtlasEditor.applyRecord(this.galaxy, record, undo);
+      const next = MapCommands.applyRecord(this.galaxy, record, undo);
       this.galaxy = indexGalaxy({ ...this.galaxy, ...next });
       if (record.type === "updateSystem") {
         const { system } = record.after.node;
