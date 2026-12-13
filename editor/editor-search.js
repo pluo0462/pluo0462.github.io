@@ -1,5 +1,6 @@
 AtlasEditor.installSearch = function (editor) {
-  const { el, star } = AtlasEditor;
+  const { el } = AtlasEditor;
+  const { star } = MapSelection;
   const input = el("lookup"), list = el("matches");
   let timer, index = -1, results = [];
   function clear() {

@@ -214,7 +214,7 @@ AtlasEditor.drawingInspector = function (ctx) {
           ui.vertex = null;
           render();
         }).disabled = disabled;
-        action(parent, "选择区域内星系", () => editor.select(AtlasEditor.normalizeSelection(doc.galaxy, ids)));
+        action(parent, "选择区域内星系", () => editor.select(MapSelection.normalize(doc.galaxy, ids)));
       }
     } else if (!fresh) {
       action(parent, "绑定星系", () => open(state.selection, "bind")).disabled = disabled;
@@ -271,7 +271,7 @@ AtlasEditor.drawingInspector = function (ctx) {
     const row = pair(tools);
     action(row, "文字 T", () => open(null, "text"));
     action(row, "多边形 P", () => open(null, "polygon"));
-    const ids = AtlasEditor.ids(state.selection);
+    const ids = MapSelection.ids(state.selection);
     action(tools, "框选生成区域" + (ids.length ? " · " + ids.length : ""), ctx.generate).disabled = !ids.length;
     if (ui.mode) button(tools, "取消操作", () => open(state.selection));
     add(tools, "div", "", "notice").id = "drawingError";

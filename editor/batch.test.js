@@ -3,11 +3,13 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
-const scripts = ["star-system", "galaxy-generator", "editor/editor-state", "editor/editor-selection",
-  "editor/editor-commands", "core/map-history", "core/drawing-geometry", "editor/drawing-commands", "files/map-validator", "core/map-document", "files/map-io"];
-const { MapDocument, AtlasEditor: tools, MapIO } = vm.runInNewContext(
+const scripts = ["star-system", "galaxy-generator", "core/spatial-geometry", "core/map-selection",
+  "editor/editor-state", "editor/editor-selection",
+  "editor/editor-commands",
+  "core/map-history", "core/drawing-geometry", "core/drawing-commands", "files/map-validator", "core/map-document", "files/map-io"];
+const { MapDocument, SpatialGeometry, MapSelection, AtlasEditor: tools, MapIO } = vm.runInNewContext(
   scripts.map(name => readFileSync(join(__dirname, "..", name + ".js"), "utf8")).join("\n") +
-    "\n({ MapDocument, AtlasEditor, MapIO })",
+    "\n({ MapDocument, SpatialGeometry, MapSelection, AtlasEditor, MapIO })",
   { NetworkAnalysis: require("../core/network-analysis"), crypto, structuredClone, JSON, Blob },
 );
 
@@ -22,15 +24,15 @@ function fixture() {
 
 test("反向框选含边界，选择归一化保留编号零", () => {
   const { galaxy } = fixture();
-  const box = tools.bounds([{ x: 80, y: 50 }, { x: 0, y: 5 }]);
-  assert.deepEqual([...tools.inBox(galaxy, box)], [0, 1, 2]);
-  assert.equal(tools.normalizeSelection(galaxy, [0, 0, 99]).id, 0);
-  assert.equal(tools.normalizeSelection(galaxy, []), null);
+  const box = SpatialGeometry.bounds([{ x: 80, y: 50 }, { x: 0, y: 5 }]);
+  assert.deepEqual([...SpatialGeometry.inBox(galaxy, box)], [0, 1, 2]);
+  assert.equal(MapSelection.normalize(galaxy, [0, 0, 99]).id, 0);
+  assert.equal(MapSelection.normalize(galaxy, []), null);
 });
 
 test("整组平移允许腾空原位置，越界、重合和失效编号整批拒绝", () => {
   const doc = fixture(), ids = [1, 2];
-  const selection = tools.normalizeSelection(doc.galaxy, ids);
+  const selection = MapSelection.normalize(doc.galaxy, ids);
   const before = doc.history.undoStack.length;
   const move = (x, y = 0) => doc.execute({ type: "moveStars", ids, delta: { x, y } }, selection);
   assert.throws(() => move(40), /重合/);
@@ -43,6 +45,8 @@ test("整组平移允许腾空原位置，越界、重合和失效编号整批�
   assert.equal(doc.history.undoStack.length, before + 1);
   assert.equal(doc.galaxy.byId.get(1).system, system);
   assert.deepEqual(Array.from(doc.galaxy.edges, e => e.d), [60, 40, 20]);
+  assert.equal(doc.undo().selection, selection);
+  assert.deepEqual(doc.redo().selection, selection);
   doc.undo();
   doc.execute({ type: "moveStars", ids: [1, 2, 3, 4], delta: { x: 40, y: 0 } });
   assert.equal(doc.galaxy.byId.get(1).position.x, 80);
@@ -50,7 +54,7 @@ test("整组平移允许腾空原位置，越界、重合和失效编号整批�
 
 test("批量删除只统计原区域，撤销恢复成员、备注、边序和选择，清空后可新增", () => {
   const doc = fixture(), ids = [1, 2];
-  const selection = tools.normalizeSelection(doc.galaxy, ids);
+  const selection = MapSelection.normalize(doc.galaxy, ids);
   doc.execute({ type: "updateNotes", ids, mode: "append", text: "边界" });
   const before = doc.exportJSON();
   assert.deepEqual({ ...tools.groupStats(doc.galaxy, ids) }, { internal: 1, external: 2 });

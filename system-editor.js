@@ -282,7 +282,7 @@ function createSystemEditor(app, signal, view) {
     if (drag.active || !check()) return false;
     const body = selectedBody();
     try {
-      app.doc.execute({ type: "updateSystem", id: view.id, system: draft }, AtlasEditor.star(view.id));
+      app.doc.execute({ type: "updateSystem", id: view.id, system: draft }, MapSelection.star(view.id));
     } catch (error) {
       $("systemError").textContent = error.message;
       return false;

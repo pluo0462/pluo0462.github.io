@@ -47,7 +47,7 @@ AtlasEditor.createNetworkOverlay = function (editor) {
     if (!to) return;
     shape(proposal, "line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: "#f2c78c", "stroke-dasharray": "6 4" });
     shape(proposal, "text", { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 8 })
-      .textContent = AtlasEditor.distance(from, to).toFixed(2);
+      .textContent = SpatialGeometry.distance(from, to).toFixed(2);
   }
   function paint() {
     layer.replaceChildren();

@@ -99,7 +99,9 @@ const DrawingGeometry = (() => {
     return v;
   }
   function members(g, vertices) {
-    return AtlasEditor.inBox(g, AtlasEditor.bounds(vertices)).filter(id => contains(vertices, g.byId.get(id).position));
+    const bounds = SpatialGeometry.bounds(vertices);
+    const candidates = SpatialGeometry.inBox(g, bounds);
+    return candidates.filter(id => contains(vertices, g.byId.get(id).position));
   }
   function snap(p, grid, alt) {
     const round = n => Math.round(n / grid.step) * grid.step;

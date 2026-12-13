@@ -1,6 +1,7 @@
 AtlasEditor.createNetwork = function (editor) {
   const { state, signal, inspector, app } = editor;
-  const { el, star, route } = AtlasEditor;
+  const { el } = AtlasEditor;
+  const { star, route } = MapSelection;
   const { element, button, stats } = inspector;
   const panel = el("network"), title = el("panelTitle");
   const { paint, line, viewChanged, colors } = AtlasEditor.createNetworkOverlay(editor);

@@ -6,7 +6,7 @@ AtlasEditor.checkPosition = function (galaxy, point, id) {
   let near = false;
   for (const node of galaxy.stars) {
     if (node.id === id) continue;
-    const d = AtlasEditor.distance(point, node.position);
+    const d = SpatialGeometry.distance(point, node.position);
     if (d < 1e-9) return { error: "不能与已有星系重合" };
     if (d < 30) near = true;
   }
@@ -49,7 +49,7 @@ AtlasEditor.editRoutes = function (galaxy, record, command) {
       edge: { a: Math.min(a, b), b: Math.max(a, b) } });
   }
   if (!removing && !addEdges.length && !cuts.size) return null;
-  if (addEdges.length === 1) after.selection = AtlasEditor.route(addEdges[0].a, addEdges[0].b);
+  if (addEdges.length === 1) after.selection = MapSelection.route(addEdges[0].a, addEdges[0].b);
   else if (!removing && !cuts.size) after.selection = before.selection;
   record.label = (removing ? "删除「" + before.node.system.name + "」 · " : "") +
     "移除 " + before.edges.length + " 条，新增 " + addEdges.length + " 条航线";
@@ -60,7 +60,7 @@ AtlasEditor.editRoutes = function (galaxy, record, command) {
 AtlasEditor.command = function (galaxy, seed, selection, command) {
   const { stars, edges, byId, nextId } = galaxy;
   const { type, id, position } = command;
-  const { star, route } = AtlasEditor;
+  const { star, route } = MapSelection;
   const before = { selection, edges: [] };
   const after = { selection: null, edges: [] };
   const record = { type, before, after };
@@ -127,7 +127,7 @@ AtlasEditor.command = function (galaxy, seed, selection, command) {
     after.node = new SystemNode(StarSystem.create(seed, nextId, name), position, note);
     record.label = "添加「" + name + "」";
   } else if (type === "updateStar" || type === "moveStar") {
-    if (note === (node.note ?? "") && name === node.system.name && AtlasEditor.distance(position, node.position) < 1e-9) return null;
+    if (note === (node.note ?? "") && name === node.system.name && SpatialGeometry.distance(position, node.position) < 1e-9) return null;
     const system = name === node.system.name ? node.system : new StarSystem({ ...node.system, name });
     after.node = new SystemNode(system, position, note);
     record.label = (type === "moveStar" ? "移动" : "修改") + "「" + name + "」";

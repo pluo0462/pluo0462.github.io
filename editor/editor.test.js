@@ -8,8 +8,9 @@ const { shortestPath } = require("../galaxy");
 const { SystemNode } = require("../star-system");
 
 const files = [
-  "../star-system", "../galaxy-generator", "editor-state", "editor-commands", "../core/map-history",
-  "../core/drawing-geometry", "drawing-commands", "../files/map-validator", "../core/map-document", "../files/map-io",
+  "../star-system", "../galaxy-generator", "../core/spatial-geometry", "../core/map-selection",
+  "editor-state", "editor-commands", "../core/map-history",
+  "../core/drawing-geometry", "../core/drawing-commands", "../files/map-validator", "../core/map-document", "../files/map-io",
 ];
 const scripts = files.map(file => readFileSync(join(__dirname, file + ".js"), "utf8"));
 const { MapDocument, MapIO } = vm.runInNewContext(

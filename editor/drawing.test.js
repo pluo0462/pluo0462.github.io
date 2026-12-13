@@ -3,8 +3,10 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
-const files = ["star-system", "galaxy-generator", "editor/editor-state", "editor/editor-selection",
-  "editor/editor-commands", "core/map-history", "core/drawing-geometry", "editor/drawing-commands",
+const files = ["star-system", "galaxy-generator", "core/spatial-geometry", "core/map-selection",
+  "editor/editor-state", "editor/editor-selection",
+  "editor/editor-commands",
+  "core/map-history", "core/drawing-geometry", "core/drawing-commands",
   "files/map-validator", "core/map-document", "files/map-io", "paint/map-export"];
 const { MapDocument, Drawing, geo, MapIO, MapExport } = vm.runInNewContext(
   files.map(f => readFileSync(join(__dirname, "..", f + ".js"), "utf8")).join("\n") +

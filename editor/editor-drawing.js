@@ -104,7 +104,7 @@ AtlasEditor.createDrawing = function (editor) {
     render();
   }
   function generate() {
-    const ids = AtlasEditor.ids(state.selection);
+    const ids = MapSelection.ids(state.selection);
     if (!ids.length) return report("请先选择星系");
     const points = ids.map(id => doc.galaxy.byId.get(id).position);
     open(state.selection);

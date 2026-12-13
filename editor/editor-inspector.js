@@ -1,6 +1,8 @@
 AtlasEditor.createInspector = function (editor) {
   const { state } = editor;
-  const { el, star, route, distance, checkPosition } = AtlasEditor;
+  const { el, checkPosition } = AtlasEditor;
+  const { star, route } = MapSelection;
+  const { distance } = SpatialGeometry;
   const panel = el("inspector"), modal = el("modal"), body = el("modalBody");
   let fields, addForm;
   const node = id => editor.galaxy.byId.get(id);
@@ -176,7 +178,7 @@ AtlasEditor.createInspector = function (editor) {
     const { galaxy } = editor;
     const { internal, external } = AtlasEditor.groupStats(galaxy, ids);
     const points = ids.map(id => node(id).position);
-    const { left, right, top, bottom } = AtlasEditor.bounds(points);
+    const { left, right, top, bottom } = SpatialGeometry.bounds(points);
     stats([["内部航线", internal], ["对外航线", external],
       ["范围", (right - left).toFixed(2) + " × " + (bottom - top).toFixed(2)]]);
     button(panel, "定位所选 (F)", () => editor.viewport.focus(points));

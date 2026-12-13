@@ -1,5 +1,6 @@
 AtlasEditor.interaction = function (editor) {
-  const { el, star, route, checkPosition } = AtlasEditor;
+  const { el, checkPosition } = AtlasEditor;
+  const { star, route } = MapSelection;
   const { state, overlay, inspector } = editor;
   const map = el("overviewMap");
   let frame, hoverFrame;
@@ -20,14 +21,14 @@ AtlasEditor.interaction = function (editor) {
   function groupGesture(anchor, box, append) {
     const { galaxy } = editor;
     const revision = editor.app.doc.revision;
-    const ids = AtlasEditor.ids(state.selection);
+    const ids = MapSelection.ids(state.selection);
     const check = box ? null : AtlasEditor.prepareMove(galaxy, ids);
     let update;
     const delta = point => ({ x: point.x - anchor.x, y: point.y - anchor.y });
     function result(point) {
-      const bounds = AtlasEditor.bounds([anchor, point]);
-      const values = AtlasEditor.inBox(galaxy, bounds);
-      return AtlasEditor.normalizeSelection(galaxy, append ? ids.concat(values) : values);
+      const bounds = SpatialGeometry.bounds([anchor, point]);
+      const values = SpatialGeometry.inBox(galaxy, bounds);
+      return MapSelection.normalize(galaxy, append ? ids.concat(values) : values);
     }
     function restore() {
       cancelAnimationFrame(frame);
@@ -48,8 +49,8 @@ AtlasEditor.interaction = function (editor) {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           if (box) {
-            update(AtlasEditor.bounds([anchor, point]));
-            editor.hint("框选 " + AtlasEditor.ids(result(point)).length + " 个星系 · Esc 取消");
+            update(SpatialGeometry.bounds([anchor, point]));
+            editor.hint("框选 " + MapSelection.ids(result(point)).length + " 个星系 · Esc 取消");
           } else {
             const offset = delta(point), next = check(offset);
             update(next);
@@ -173,11 +174,11 @@ AtlasEditor.interaction = function (editor) {
       return;
     }
     if (state.tool === "box" || (state.tool === "select" && shift && node)) {
-      const chosen = new Set(AtlasEditor.ids(state.selection)), mode = state.tool;
+      const chosen = new Set(MapSelection.ids(state.selection)), mode = state.tool;
       if (node) {
         if (!chosen.delete(id)) chosen.add(id);
       } else if (!shift && !state.extend) chosen.clear();
-      return inspector.guard(() => editor.select(AtlasEditor.normalizeSelection(editor.galaxy, chosen), mode));
+      return inspector.guard(() => editor.select(MapSelection.normalize(editor.galaxy, chosen), mode));
     }
     if (state.tool === "select") {
       const selection = node ? star(id) : line ? route(+line.dataset.a, +line.dataset.b) : null;

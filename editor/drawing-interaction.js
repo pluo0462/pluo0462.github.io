@@ -28,7 +28,7 @@ AtlasEditor.drawingInteraction = function (ctx) {
     return "";
   }
   function closing(p) {
-    return ui.points.length >= 3 && AtlasEditor.distance(p, ui.points[0]) * map.getScreenCTM().a < 9;
+    return ui.points.length >= 3 && SpatialGeometry.distance(p, ui.points[0]) * map.getScreenCTM().a < 9;
   }
   function draw(p) {
     const v = ui.points;

@@ -17,7 +17,7 @@ AtlasEditor.createMeasure = function (editor) {
     if (!m || m.to) return;
     const end = point(id, coords);
     editor.network.line(m.from, end);
-    editor.hint("直线距离 " + AtlasEditor.distance(m.from, end).toFixed(2) + " · 点击固定终点");
+    editor.hint("直线距离 " + SpatialGeometry.distance(m.from, end).toFixed(2) + " · 点击固定终点");
   }
   function render(panel) {
     const { from, to } = state.measurement ?? {};

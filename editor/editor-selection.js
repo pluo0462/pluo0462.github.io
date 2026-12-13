@@ -1,27 +1,3 @@
-AtlasEditor.ids = s => s?.type === "stars" ? s.ids : s?.type === "star" ? [s.id] : [];
-
-AtlasEditor.normalizeSelection = function (galaxy, values) {
-  const ids = [...new Set(values)].filter(id => galaxy.byId.has(id)).sort((a, b) => a - b);
-  if (ids.length < 2) return ids.length ? AtlasEditor.star(ids[0]) : null;
-  return { type: "stars", ids };
-};
-
-AtlasEditor.bounds = function (points) {
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const { x, y } of points) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
-  }
-  return { left, right, top, bottom };
-};
-
-AtlasEditor.inBox = function (galaxy, { left, right, top, bottom }) {
-  return galaxy.stars.filter(({ position: { x, y } }) =>
-    x >= left && x <= right && y >= top && y <= bottom).map(node => node.id);
-};
-
 AtlasEditor.groupStats = function (galaxy, ids) {
   const group = new Set(ids);
   let internal = 0, external = 0;
@@ -83,7 +59,7 @@ AtlasEditor.prepareMove = function (galaxy, ids) {
           const nearby = table.get(k);
           if (!nearby) continue;
           for (const other of nearby) {
-            const d = AtlasEditor.distance(point, other.point);
+            const d = SpatialGeometry.distance(point, other.point);
             if (d < 30) warning = "部分星系间距不足 30 个地图单位";
             if (d < 1e-9) {
               invalid.add(id);
@@ -136,7 +112,7 @@ AtlasEditor.batch = function (galaxy, record, { ids, type, delta, mode, text }) 
     galaxy.edges.forEach((edge, index) => {
       if (group.has(edge.a) || group.has(edge.b)) before.edges.push({ index, edge });
     });
-  } else after.selection = AtlasEditor.normalizeSelection(galaxy, ids);
+  } else after.selection = MapSelection.normalize(galaxy, ids);
   record.label = (move ? "移动 " : type === "removeStars" ? "删除 " : "修改备注 · ") + before.nodes.length + " 个星系";
   return record;
 };

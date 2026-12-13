@@ -1,5 +1,6 @@
 Atlas.views.editor = function mount(app, signal) {
-  const { el, star } = AtlasEditor;
+  const { el } = AtlasEditor;
+  const { star } = MapSelection;
   const { doc } = app;
   const { seed } = doc.generator;
   el("sectorName").textContent = seed;
@@ -60,7 +61,7 @@ Atlas.views.editor = function mount(app, signal) {
     const s = state.selection;
     el("count").textContent = editor.galaxy.stars.length + " 个星系 · " + editor.galaxy.edges.length + " 条航线";
     el("selection").textContent = !s ? "未选择" : s.type === "route" ? "已选择 1 条航线" :
-      "已选择 " + AtlasEditor.ids(s).length + " 个星系";
+      "已选择 " + MapSelection.ids(s).length + " 个星系";
     for (const button of document.querySelectorAll("[data-tool]"))
       button.setAttribute("aria-pressed", String(state.tool === button.dataset.tool));
     map.dataset.mode = state.tool;
