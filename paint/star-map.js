@@ -117,13 +117,15 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
 
   return function render({
     active = new Set(), distances = new Map(), path = [], endpoints = [], origin = null,
-    onRoute,
+    onRoute, drawing, options = {},
   } = {}) {
     detail?.dispose();
     world.replaceChildren();
     const shared = { prefix, defs: svg("defs", {}), types: new Set() };
     const handles = new Map();
-    drawStarBackground();
+    if (options.background !== false) drawStarBackground();
+    const grid = svg("g", { "pointer-events": "none" });
+    const areas = svg("g", {});
     function line(a, b, color, width) {
       return svg("line", {
         x1: byId.get(a).position.x,
@@ -135,7 +137,7 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
       });
     }
     const routes = [];
-    for (const { a, b } of edges) {
+    for (const { a, b } of options.routes === false ? [] : edges) {
       const base = line(a, b, "#465e68", 1);
       if (onRoute) routes.push({ a, b, base });
     }
@@ -152,13 +154,15 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
     for (const star of stars) {
       handles.set(star.id, drawStarMarker(star, active.has(star.id), star.id === origin, shared));
     }
-    detail = scheduleStarDetail(world.ownerSVGElement, coreIndex, handles, endpoints);
+    detail = options.static ? { viewChanged() {}, dispose() {} } : scheduleStarDetail(world.ownerSVGElement, coreIndex, handles, endpoints);
     const radiusOf = star => handles.get(star.id).radius;
     const labelLayer = svg("g", { class: "labels" });
 
+    const art = drawing && createDrawingRenderer(areas, world, drawing, byId, options);
     function layoutLabels(query = "", showMinorLabels = false) {
       detail.viewChanged();
       const occupied = new UniformGrid();
+      art?.reserve(occupied);
       const entries = [];
       labelLayer.replaceChildren();
 
@@ -218,6 +222,6 @@ function createStarMap(world, { stars, edges, width, height, byId }, systemHref)
         }
       }
     }
-    return Object.assign(layoutLabels, detail);
+    return Object.assign(layoutLabels, detail, { art, grid });
   };
 }

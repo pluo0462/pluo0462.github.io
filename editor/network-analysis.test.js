@@ -6,7 +6,7 @@ const { join } = require("node:path");
 const { shortestPath } = require("../galaxy");
 const net = require("../core/network-analysis");
 const files = ["star-system", "galaxy-generator", "editor/editor-state", "editor/editor-commands",
-  "core/map-history", "files/map-validator", "core/map-document", "files/map-io"];
+  "core/map-history", "core/drawing-geometry", "editor/drawing-commands", "files/map-validator", "core/map-document", "files/map-io"];
 const { MapDocument, indexGalaxy, MapIO } = vm.runInNewContext(
   files.map(file => readFileSync(join(__dirname, "..", file + ".js"), "utf8")).join("\n") +
     "\n({MapDocument, indexGalaxy, MapIO})",

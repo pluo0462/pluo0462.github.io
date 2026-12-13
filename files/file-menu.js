@@ -111,7 +111,9 @@ function installFileMenu(app) {
     }
   };
 
-  const actions = { library: installLibrary(app, dialog), empty: createEmpty, generate, properties, import: () => picker.click(), export: download };
+  const actions = { picture: () => app.current?.exportMap ? app.current.exportMap() :
+    AtlasEditor.exportDialog(app, app.view === "overview" ? document.getElementById("overviewMap") : null),
+    library: installLibrary(app, dialog), empty: createEmpty, generate, properties, import: () => picker.click(), export: download };
   // 新增星系和地图属性有自己的模态表单，提示期间保留原表单和输入焦点。
   function exportFromForm(form) {
     if (document.getElementById("exportPrompt")) return;

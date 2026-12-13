@@ -46,6 +46,7 @@ AtlasEditor.createNetwork = function (editor) {
     if (checkedGraph !== editor.galaxy) checkedGraph = health = null;
   }
   function tab(network) {
+    editor.drawing?.leave();
     state.panelTab = network ? "network" : "properties";
     el("propertiesTab").setAttribute("aria-pressed", String(!network));
     el("networkTab").setAttribute("aria-pressed", String(network));
@@ -191,6 +192,7 @@ AtlasEditor.createNetwork = function (editor) {
   }
 
   function submit(command) {
+    command.deleteNotes = Boolean(panel.querySelector(".delete-annotations")?.checked);
     const p = state.preview;
     if (!p || p.revision !== app.doc.revision) {
       show(true);
@@ -325,6 +327,7 @@ AtlasEditor.createNetwork = function (editor) {
     else fitPreview([s.id, ...g.neighbors[s.id]]);
     element(panel, "strong", isStar ? "删除「" + name(s.id) + "」" : pair(s));
     if (isStar) {
+      inspector.bindings(panel, [s.id]);
       const affected = section(panel, "同时移除 " + removeEdges.length + " 条直连航线");
       page(affected, removeEdges, (list, e) => element(list, "span", pair(e)));
     }

@@ -9,7 +9,7 @@ const { SystemNode } = require("../star-system");
 
 const files = [
   "../star-system", "../galaxy-generator", "editor-state", "editor-commands", "../core/map-history",
-  "../files/map-validator", "../core/map-document", "../files/map-io",
+  "../core/drawing-geometry", "drawing-commands", "../files/map-validator", "../core/map-document", "../files/map-io",
 ];
 const scripts = files.map(file => readFileSync(join(__dirname, file + ".js"), "utf8"));
 const { MapDocument, MapIO } = vm.runInNewContext(
@@ -316,7 +316,7 @@ test("拒绝无效存档，不替换原文档或历史", async () => {
   doc.execute({ type: "metadata", name: "旧图", description: "" });
   const json = doc.exportJSON();
   for (const corrupt of [
-    data => data.version = 5,
+    data => data.version = 6,
     data => data.format = "unknown",
     data => data.galaxy.width = 0,
     data => data.galaxy.nextId = 0,

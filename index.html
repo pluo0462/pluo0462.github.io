@@ -6,7 +6,8 @@
     <title>银河系全图 · 星域航图</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="system.css?v=3" id="systemStyles" media="not all" />
-    <link rel="stylesheet" href="editor/editor.css?v=5" id="editorStyles" media="not all" />
+    <link rel="stylesheet" href="editor/editor.css?v=6" id="editorStyles" media="not all" />
+    <link rel="stylesheet" href="editor/drawing.css?v=7" />
     <link rel="stylesheet" href="files/file-menu.css?v=5" />
   </head>
   <body>
@@ -22,6 +23,7 @@
           <button data-file="import">导入 JSON <kbd>Ctrl+O</kbd></button>
           <button data-file="export">导出 JSON <kbd>Ctrl+S</kbd></button>
           <hr />
+          <button data-file="picture">导出星图图片</button>
           <button data-file="properties">地图属性</button>
         </div>
       </details>
@@ -91,33 +93,43 @@
     <script src="galaxy.js"></script>
     <script src="core/network-analysis.js?v=4"></script>
     <script src="paint/label-layout.js"></script>
-    <script src="paint/star-map.js?v=4"></script>
-    <script src="paint/map-viewport.js?v=4"></script>
+    <script src="paint/star-map.js?v=6"></script>
+    <script src="paint/map-viewport.js?v=6"></script>
     <script src="editor/editor-state.js?v=4"></script>
     <script src="editor/editor-selection.js?v=5"></script>
     <script src="editor/editor-commands.js?v=5"></script>
+    <script src="core/drawing-geometry.js?v=7"></script>
+    <script src="editor/drawing-commands.js"></script>
     <script src="core/map-history.js"></script>
-    <script src="files/map-validator.js?v=5"></script>
-    <script src="core/map-document.js?v=5"></script>
+    <script src="files/map-validator.js?v=6"></script>
+    <script src="core/map-document.js?v=6"></script>
     <script src="files/map-io.js"></script>
     <script src="core/map-state.js?v=5"></script>
-    <script src="core/router.js?v=5"></script>
+    <script src="core/router.js?v=6"></script>
     <script src="files/file-dialog.js?v=5"></script>
     <script src="files/save-library.js?v=5"></script>
-    <script src="files/file-menu.js?v=5"></script>
-    <script src="overview.js"></script>
+    <script src="files/file-menu.js?v=6"></script>
+    <script src="paint/drawing-renderer.js"></script>
+    <script src="paint/map-grid.js"></script>
+    <script src="paint/drawing-overlay.js?v=7"></script>
+    <script src="paint/map-export.js?v=8"></script>
+    <script src="editor/drawing-inspector.js?v=8"></script>
+    <script src="editor/drawing-interaction.js?v=7"></script>
+    <script src="editor/drawing-export.js"></script>
+    <script src="editor/editor-drawing.js?v=7"></script>
+    <script src="overview.js?v=6"></script>
     <script src="app.js"></script>
     <script src="system-interaction.js?v=3"></script>
     <script src="system-editor.js?v=3"></script>
     <script src="system.js?v=3"></script>
-    <script src="paint/editor-overlay.js?v=5"></script>
+    <script src="paint/editor-overlay.js?v=6"></script>
     <script src="paint/network-overlay.js?v=4"></script>
     <script src="editor/editor-search.js?v=4"></script>
     <script src="editor/editor-measure.js?v=4"></script>
-    <script src="editor/editor-network.js?v=5"></script>
-    <script src="editor/editor-inspector.js?v=5"></script>
-    <script src="editor/editor-interaction.js?v=5"></script>
-    <script src="editor/editor.js?v=5"></script>
+    <script src="editor/editor-network.js?v=6"></script>
+    <script src="editor/editor-inspector.js?v=6"></script>
+    <script src="editor/editor-interaction.js?v=6"></script>
+    <script src="editor/editor.js?v=6"></script>
     <script src="core/application.js?v=3"></script>
   </body>
 </html>

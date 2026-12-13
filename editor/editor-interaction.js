@@ -69,6 +69,8 @@ AtlasEditor.interaction = function (editor) {
     };
   }
   function beginDrag(event, anchor) {
+    const drawing = editor.drawing.drag(event, anchor);
+    if (drawing !== undefined) return drawing;
     const target = event.target.closest(".node");
     if (!state.space && (state.tool === "box" || (state.tool === "select" && event.shiftKey && !target)))
       return groupGesture(anchor, true, event.shiftKey || (state.tool === "box" && state.extend));
@@ -192,7 +194,10 @@ AtlasEditor.interaction = function (editor) {
       else editor.execute({ type: "addRoute", a: first, b: id });
     }
   }
-  map.addEventListener("click", event => activate(event.target, editor.viewport.point(event), event.shiftKey));
+  map.addEventListener("click", event => {
+    const point = editor.viewport.point(event);
+    if (!editor.drawing.click(event, point)) activate(event.target, point, event.shiftKey);
+  });
   map.addEventListener("keydown", event => {
     if (event.key !== "Enter" || !event.target.closest(".node")) return;
     event.preventDefault();
@@ -237,6 +242,7 @@ AtlasEditor.interaction = function (editor) {
       if (key === "escape") editor.viewport.cancel();
       return;
     }
+    if (editor.drawing.key(event, key)) return;
     if (event.ctrlKey || event.metaKey) {
       if (key !== "z" && key !== "y") return;
       event.preventDefault();

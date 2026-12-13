@@ -4,7 +4,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
 const scripts = ["star-system", "galaxy-generator", "editor/editor-state", "editor/editor-selection",
-  "editor/editor-commands", "core/map-history", "files/map-validator", "core/map-document", "files/map-io"];
+  "editor/editor-commands", "core/map-history", "core/drawing-geometry", "editor/drawing-commands", "files/map-validator", "core/map-document", "files/map-io"];
 const { MapDocument, AtlasEditor: tools, MapIO } = vm.runInNewContext(
   scripts.map(name => readFileSync(join(__dirname, "..", name + ".js"), "utf8")).join("\n") +
     "\n({ MapDocument, AtlasEditor, MapIO })",

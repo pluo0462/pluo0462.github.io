@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>星图导出验证</title>
+<body>
+<h1>星图导出验证</h1>
+<p id="result">正在生成…</p>
+<script src="../star-system.js"></script>
+<script src="../system-profile.js"></script>
+<script src="../galaxy-generator.js"></script>
+<script src="../paint/svg.js"></script>
+<script src="../paint/star-art.js"></script>
+<script src="../paint/label-layout.js"></script>
+<script src="../paint/star-map.js"></script>
+<script src="../core/drawing-geometry.js"></script>
+<script src="drawing-commands.js"></script>
+<script src="../paint/drawing-renderer.js"></script>
+<script src="../paint/map-export.js?v=8"></script>
+<script>
+(async () => {
+  const galaxy = buildGalaxy("AT-01", 80);
+  galaxy.byId = new Map(galaxy.stars.map(s => [s.id, s]));
+  const drawing = Drawing.empty();
+  const doc = { galaxy, drawing };
+  const view = { x: 0, y: 0, width: 960, height: 610, w: 960, h: 610, scale: 1 };
+  drawing.annotations.push({ id: 3, layerId: 2, text: "中文星域", style: Drawing.textStyle,
+    anchor: { type: "point", x: 120, y: 90 } });
+  drawing.layers[0].visible = false;
+  drawing.annotations.push({ ...drawing.annotations[0], id: 4, layerId: 1, text: "隐藏标注" });
+  const source = MapExport.scene(doc, view, {}, {});
+  const xml = new DOMParser().parseFromString(source, "image/svg+xml");
+  if (xml.querySelector("parsererror,.route-hit,.star-hit,.search-ring") ||
+      xml.querySelectorAll(".star-art").length !== 80 || !source.includes("中文星域") || source.includes("隐藏标注")) throw new Error("SVG 内容错误");
+  const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
+  const png = await MapExport.png(url, MapExport.dimensions(view, 4));
+  const header = new DataView(await png.slice(0, 24).arrayBuffer());
+  if (header.getUint32(0) !== 0x89504e47 || header.getUint32(16) !== 3840 || header.getUint32(20) !== 2440)
+    throw new Error("PNG 尺寸错误");
+  for (const src of [url, URL.createObjectURL(png)]) {
+    const img = document.createElement("img");
+    img.width = 400;
+    img.src = src;
+    await img.decode();
+    document.body.append(img);
+    URL.revokeObjectURL(src);
+  }
+  document.querySelector("#result").textContent = "通过 · 独立 SVG、中文、图层过滤和 3840 × 2440 PNG";
+})().catch(error => { document.querySelector("#result").textContent = error.message; });
+</script>
+</body>
+</html>

@@ -15,11 +15,14 @@ Atlas.views.editor = function mount(app, signal) {
   editor.measure = AtlasEditor.createMeasure(editor);
   const search = AtlasEditor.installSearch(editor);
   const map = el("overviewMap");
+  const drawing = editor.drawing = AtlasEditor.createDrawing(editor);
   const gestures = AtlasEditor.interaction(editor);
   editor.viewport = createMapViewport(map, overlay.zoom, {
     ...gestures, signal, onViewChange() {
       overlay.viewChanged();
       network.viewChanged();
+      drawing.grid();
+      drawing.controls();
     },
   });
 
@@ -66,6 +69,7 @@ Atlas.views.editor = function mount(app, signal) {
     network.render();
     status();
     hint();
+    drawing.render();
   }
   function select(selection, mode = "select") {
     network.reset();
@@ -104,11 +108,14 @@ Atlas.views.editor = function mount(app, signal) {
     if (typeof change === "string") return;
     const { selection, label, action, type } = change;
     search.clear();
-    if (type !== "metadata") {
+    if (change.drawingOnly) drawing.changed(selection);
+    else if (type !== "metadata") {
       const focused = document.activeElement.closest(".node")?.dataset.id;
       state.draft = null;
       overlay.rebuild();
-      select(selection);
+      drawing.grid();
+      if (drawing.artSelection(selection)) drawing.open(selection);
+      else select(selection);
       if (focused !== undefined) {
         const target = map.querySelector('[data-id="' + focused + '"]') ?? el("select");
         target.focus({ preventScroll: true });
@@ -124,7 +131,7 @@ Atlas.views.editor = function mount(app, signal) {
   }
 
   for (const button of document.querySelectorAll("[data-tool]"))
-    button.onclick = () => inspector.guard(() => tool(button.dataset.tool));
+    button.onclick = () => inspector.guard(() => drawing.active() && button.id === "select" ? drawing.open() : tool(button.dataset.tool));
   for (const action of ["undo", "redo"])
     el(action).onclick = () => inspector.guard(() => execute(null, action));
   el("extend").onclick = () => {
@@ -139,8 +146,8 @@ Atlas.views.editor = function mount(app, signal) {
   editor.viewport(editor.galaxy);
   refresh();
   return {
-    changed, guard: inspector.guard,
-    get pending() { return Boolean(state.draft || inspector.adding); },
+    changed, guard: inspector.guard, exportMap: drawing.exportMap,
+    get pending() { return Boolean(state.draft || inspector.adding || drawing.pending); },
     get dragging() { return state.interaction?.kind === "drag"; },
     unmount() { editor.viewport.cancel(); overlay.dispose(); },
   };

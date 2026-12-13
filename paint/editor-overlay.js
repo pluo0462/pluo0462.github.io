@@ -20,7 +20,7 @@ AtlasEditor.createOverlay = function (editor) {
     marked = [];
     const render = createStarMap(world, editor.galaxy);
     layout = render({
-      active, endpoints,
+      active, endpoints, drawing: editor.app.doc.drawing, options: { interactive: true },
       onRoute(entry) {
         const { a, b, base, hit } = entry;
         routes.set(Math.min(a, b) + ":" + Math.max(a, b), entry);
@@ -105,6 +105,7 @@ AtlasEditor.createOverlay = function (editor) {
     const label = labels ? labels.get(id) : world.querySelector('[data-label-id="' + id + '"]');
     const adjacent = editor.galaxy.neighbors[id].map(other => route(id, other));
     return (point, invalid = false) => {
+      layout.art.follow(id, point);
       node.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
       node.classList.toggle("invalid", invalid);
       label?.setAttribute("transform",
@@ -133,7 +134,7 @@ AtlasEditor.createOverlay = function (editor) {
     };
   }
   return { rebuild, select, clear, preview, drag, dragGroup, box, zoom,
-    nodes, routes,
+    nodes, routes, get layout() { return layout; },
     search(ids) {
       for (const id of editor.state.matches) nodes.get(id)?.classList.remove("search-match");
       editor.state.matches = ids;

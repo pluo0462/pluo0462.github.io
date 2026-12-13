@@ -49,14 +49,17 @@ function createMapViewport(map, onZoom, options = {}) {
     suppressClick = false;
     gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, anchor: point(e) };
     gesture.drag = options.beginDrag?.(e, gesture.anchor);
-    (e.target.closest(".node, .route-hit") ?? map).setPointerCapture(e.pointerId);
+    (e.target.closest(".node, .route-hit, [data-art], [data-vertex], [data-mid]") ?? map).setPointerCapture(e.pointerId);
   };
   map.onpointermove = (e) => {
     if (gesture?.id !== e.pointerId) return;
     if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 4) suppressClick = true;
     if (suppressClick) {
       const p = point(e);
-      if (gesture.drag) return gesture.drag.move(p);
+      if (gesture.drag) {
+        if (gesture.drag.capture && !map.hasPointerCapture(e.pointerId)) map.setPointerCapture(e.pointerId);
+        return gesture.drag.move(p, e);
+      }
       cx += gesture.anchor.x - p.x;
       cy += gesture.anchor.y - p.y;
       view();
@@ -69,13 +72,14 @@ function createMapViewport(map, onZoom, options = {}) {
     drag?.cancel();
   }
   map.onlostpointercapture = map.onpointercancel = (e) => {
+    if (e.type === "lostpointercapture" && e.target !== map && map.hasPointerCapture(e.pointerId)) return;
     if (gesture?.id === e.pointerId) cancel();
   };
   map.onpointerup = (e) => {
     if (gesture?.id !== e.pointerId) return;
     const { drag } = gesture;
     gesture = null;
-    if (drag && suppressClick) drag.end(point(e));
+    if (drag && suppressClick) drag.end(point(e), e);
   };
   map.addEventListener("click", (e) => {
     if (suppressClick && e.detail > 0) {

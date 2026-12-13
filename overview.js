@@ -8,7 +8,7 @@ Atlas.views.overview = function mount(app, signal) {
   document.getElementById("count").textContent =
     galaxy.stars.length + " 个星系 · " + galaxy.edges.length + " 条航线";
   const renderMap = createStarMap(document.getElementById("world"), galaxy, systemHref);
-  const layoutLabels = renderMap();
+  const layoutLabels = renderMap({ drawing: app.doc.drawing });
   let showMinorLabels = false;
   layoutLabels();
   const setBounds = createMapViewport(document.getElementById("overviewMap"), (scale) => {

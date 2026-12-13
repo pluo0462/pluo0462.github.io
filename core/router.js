@@ -1,7 +1,7 @@
 Object.assign(Atlas, {
   async loadTemplates() {
     this.templates.set("overview", document.getElementById("overviewTemplate").content);
-    const paths = { planner: "planner.html", system: "system.html?v=3", planet: "planet.html?v=3", editor: "editor/index.html?v=5" };
+    const paths = { planner: "planner.html", system: "system.html?v=3", planet: "planet.html?v=3", editor: "editor/index.html?v=6" };
     await Promise.all(Object.entries(paths).map(async ([name, path]) => {
       const response = await fetch(path);
       if (!response.ok) throw new Error("无法加载 " + path);

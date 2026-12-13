@@ -105,7 +105,21 @@ AtlasEditor.createInspector = function (editor) {
     addForm.starName.focus();
     editor.status();
   }
+  function bindings(parent, ids) {
+    const d = editor.app.doc.drawing;
+    const notes = Drawing.bound(d, ids);
+    if (!notes.length) return;
+    const count = notes.filter(o => Drawing.layer(d, o.layerId).locked).length;
+    element(parent, "p", notes.length + " 条绑定文字将保留原位并解绑，含锁定 " + count + " 条。");
+    const label = element(parent, "label", "一并删除未锁定文字");
+    label.className = "draw-check";
+    const input = element(label, "input", undefined, "delete-annotations");
+    input.type = "checkbox";
+    input.disabled = count === notes.length;
+    return input;
+  }
   function remove() {
+    if (editor.drawing.object()) return editor.drawing.remove();
     const s = state.selection;
     if (s?.type !== "stars") return editor.network.removal();
     const { galaxy } = editor;
@@ -119,9 +133,12 @@ AtlasEditor.createInspector = function (editor) {
     }
     if (s.ids.length === galaxy.stars.length) lines.push("删除后将保留一张空白星图。");
     lines.push("可一次撤销全部删除。");
+    let toggle;
     confirm("删除所选 " + s.ids.length + " 个星系？", lines, [["取消"], ["确认删除", () => {
-      if (galaxy === editor.galaxy) editor.execute({ type: "removeStars", ids: s.ids });
+      if (galaxy === editor.galaxy) editor.execute({ type: "removeStars", ids: s.ids, deleteNotes: toggle?.checked });
     }, "danger"]]);
+    toggle = bindings(body, s.ids);
+    body.append(body.querySelector(".choices"));
   }
   function discard() {
     state.draft = null;
@@ -130,6 +147,7 @@ AtlasEditor.createInspector = function (editor) {
   }
   function guard(action, exporting = false) {
     if (modal.open || state.interaction?.kind === "drag") return;
+    if (editor.drawing.pending) return editor.drawing.guard(action);
     if (!state.draft) return action();
     confirm("当前属性尚未应用", [], [
       [exporting ? "取消" : "继续编辑"],
@@ -222,6 +240,7 @@ AtlasEditor.createInspector = function (editor) {
       element(item, "span", "#" + id);
       item.title = node(id).note || "定位星系";
     }
+    button(panel, "生成区域", () => guard(editor.drawing.generate));
     button(panel, "删除所选", () => guard(remove), "danger");
   }
   function render() {
@@ -267,6 +286,8 @@ AtlasEditor.createInspector = function (editor) {
         ["移除后区域", analysis.parts.get(s.id)]]);
       if (analysis.articulationPoints.has(s.id))
         button(panel, "查看影响范围", () => guard(remove));
+      button(panel, "创建绑定文字", () => guard(() => editor.drawing.text({ type: "star", starId: s.id, dx: 18, dy: -24 })));
+      button(panel, "生成区域", () => guard(editor.drawing.generate));
       button(panel, "自动连接", () => guard(() => editor.tool("auto")));
       const neighbors = galaxy.neighbors[s.id];
       element(panel, "b", "直连航线 · " + neighbors.length);
@@ -304,7 +325,7 @@ AtlasEditor.createInspector = function (editor) {
     }
   }
   return {
-    render, guard, add, remove, discard, element, button, stats, confirm,
+    render, guard, add, remove, bindings, discard, element, button, stats, confirm,
     coords: point => fields?.coords?.(point),
     get adding() { return Boolean(addForm); },
     error(message) {

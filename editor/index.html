@@ -43,9 +43,11 @@
                aria-label="全部星系及其直连航线" aria-describedby="editHint">
             <g id="world"></g>
             <g id="analysisLayer" pointer-events="none"></g>
+            <g id="drawingHandles" pointer-events="none"></g>
             <g id="preview" pointer-events="none"></g>
             <g id="proposal" pointer-events="none"></g>
           </svg>
+          <div id="finishBar" hidden><button id="undoPoint">后退</button><button id="finishShape" class="primary">完成</button><button id="cancelShape">取消</button></div>
           <div class="zoom">
             <button id="plus" aria-label="放大">＋</button>
             <button id="minus" aria-label="缩小">−</button>
@@ -56,10 +58,12 @@
           <div class="panel-head">
             <button id="propertiesTab" aria-pressed="true">属性</button>
             <button id="networkTab" aria-pressed="false">网络</button>
+            <button id="drawingTab" aria-pressed="false">制图</button>
             <button id="closePanel" aria-label="收起属性面板">×</button>
           </div>
           <h2 id="panelTitle"></h2>
           <div id="inspector"></div>
+          <div id="drawing" hidden></div>
           <div id="network" hidden></div>
         </aside>
       </div>

@@ -89,7 +89,7 @@ function validateMapFile(data) {
   const object = v => v && typeof v === "object" && !Array.isArray(v);
   const text = value => typeof value === "string" && value.trim().length > 0;
   check(data?.format === "astral-atlas", "文件格式错误，请选择 Astral Atlas 星图");
-  check([1, 2, 3, 4].includes(data.version), "不支持此存档版本，仅支持 V1 至 V4");
+  check([1, 2, 3, 4, 5].includes(data.version), "不支持此存档版本，仅支持 V1 至 V5");
   const { metadata, generator, galaxy } = data;
   check(object(metadata) && text(metadata.name) && typeof metadata.description === "string", "地图属性无效");
   for (const date of [metadata.createdAt, metadata.updatedAt])
@@ -139,6 +139,7 @@ function validateMapFile(data) {
   });
   const { name, description, createdAt, updatedAt } = metadata;
   return {
+    ...(data.version === 5 ? { drawing: structuredClone(Drawing.validate(data.drawing, { byId: ids, width, height })) } : {}),
     format: "astral-atlas", version: data.version, metadata: { name, description, createdAt, updatedAt },
     generator: { type, seed, baseCount }, galaxy: { width, height, nextId, stars, edges },
   };
